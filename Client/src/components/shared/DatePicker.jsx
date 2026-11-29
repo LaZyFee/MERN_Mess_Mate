@@ -1,7 +1,8 @@
-// src/components/ui/DatePicker.jsx
+// src/components/shared/DatePicker.jsx
 // Date-only picker styled after DateTimePicker:
 //   calendar  →  click Month pill  →  3-col month grid
 //             →  click Year pill   →  3-col scrollable year grid (centred on active year)
+// Theme tokens from globals.css: --p, --bgs, --bd2, --tp, --ts, --tm, --pale, --r-xl, --shadow-xl
 "use client";
 
 import React, {
@@ -65,8 +66,9 @@ function clampMonth(year, month, minDate, maxDate) {
 /* ------------------------------- styles --------------------------------- */
 
 const ROW = "mb-3.5 flex items-center justify-between";
-const NAV_BTN = "border-border-subtle";
-const PILL = "border-border-subtle font-bold";
+// Theme-aligned button/pill styles
+const NAV_BTN = "border-(--bd2)";
+const PILL = "border-(--bd2) font-bold";
 // "!" so it wins over Button's built-in justify-between
 const GRID_BTN = "!justify-center border-transparent font-bold";
 
@@ -285,14 +287,13 @@ const DatePicker = forwardRef(function DatePicker(
       <Button
         type="button"
         variant="outline"
-        size="icon"
-        autoIcon={false}
+        size="sm"
         aria-label="Back to calendar"
-        className={NAV_BTN}
+        className="border-(--bd2)"
         onClick={() => setDateView("calendar")}
         leftIcon={<ChevronLeft size={16} />}
       />
-      <span className="text-sm font-extrabold text-text-main">{title}</span>
+      <span className="text-sm font-extrabold text-(--tp)">{title}</span>
       <div className="w-8" />
     </div>
   );
@@ -337,11 +338,10 @@ const DatePicker = forwardRef(function DatePicker(
         }}
         id={pickerId}
         label={label}
-        error={error}
         helperText={helperText}
-        variant="default"
+        variant="outline"
         size="md"
-        leadingIcon={<Calendar size={16} />}
+        leftElement={<Calendar size={16} />}
         value={
           selectedDate
             ? selectedDate.toLocaleDateString(undefined, {
@@ -352,13 +352,13 @@ const DatePicker = forwardRef(function DatePicker(
             : ""
         }
         placeholder={placeholder}
-        readOnly
-        required={required}
-        disabled={disabled}
+        isReadOnly={readOnly}
+        isRequired={required}
+        isDisabled={disabled}
+        isInvalid={Boolean(error)}
+        errorMessage={error}
         autoFocus={autoFocus}
         className={`cursor-pointer ${className}`}
-        clearable={Boolean(selectedDate && !required && !readOnly)}
-        onClear={() => selectValue("")}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={toggleOpen}
@@ -372,7 +372,7 @@ const DatePicker = forwardRef(function DatePicker(
             ref={popoverRef}
             role="dialog"
             aria-label="Choose a date"
-            className="animate-in fade-in fixed z-[100] w-[min(21rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border-subtle bg-bg-surface shadow-2xl duration-150"
+            className="animate-in fade-in fixed z-[100] w-[min(21rem,calc(100vw-2rem))] overflow-hidden border border-(--bd2) rounded-[var(--r-xl)] bg-(--bgs) shadow-[var(--shadow-xl)] duration-150"
             style={{ left: 0, top: 0, visibility: "hidden" }}
           >
             {/* Fixed-height body so calendar / month / year views never resize the panel */}
@@ -384,10 +384,9 @@ const DatePicker = forwardRef(function DatePicker(
                     <Button
                       type="button"
                       variant="outline"
-                      size="icon"
-                      autoIcon={false}
+                      size="sm"
                       aria-label="Previous month"
-                      className={NAV_BTN}
+                      className="border-(--bd2)"
                       disabled={isPrevDisabled}
                       onClick={() => changeMonth(-1)}
                       leftIcon={<ChevronLeft size={16} />}
@@ -398,11 +397,10 @@ const DatePicker = forwardRef(function DatePicker(
                         type="button"
                         variant="outline"
                         size="sm"
-                        autoIcon={false}
                         aria-label="Choose month"
-                        className={PILL}
+                        className="border-(--bd2) font-bold"
                         onClick={() => setDateView("month")}
-                        rightIcon={<ChevronDown size={12} className="text-text-dim" />}
+                        rightIcon={<ChevronDown size={12} className="text-(--tm)" />}
                       >
                         {MONTHS[visibleMonth].slice(0, 3)}
                       </Button>
@@ -410,11 +408,10 @@ const DatePicker = forwardRef(function DatePicker(
                         type="button"
                         variant="outline"
                         size="sm"
-                        autoIcon={false}
                         aria-label="Choose year"
-                        className={PILL}
+                        className="border-(--bd2) font-bold"
                         onClick={() => setDateView("year")}
-                        rightIcon={<ChevronDown size={12} className="text-text-dim" />}
+                        rightIcon={<ChevronDown size={12} className="text-(--tm)" />}
                       >
                         {visibleYear}
                       </Button>
@@ -423,10 +420,9 @@ const DatePicker = forwardRef(function DatePicker(
                     <Button
                       type="button"
                       variant="outline"
-                      size="icon"
-                      autoIcon={false}
+                      size="sm"
                       aria-label="Next month"
-                      className={NAV_BTN}
+                      className="border-(--bd2)"
                       disabled={isNextDisabled}
                       onClick={() => changeMonth(1)}
                       leftIcon={<ChevronRight size={16} />}
@@ -437,7 +433,7 @@ const DatePicker = forwardRef(function DatePicker(
                     {DAYS.map((day) => (
                       <div
                         key={day}
-                        className="pb-1 text-center text-[11px] font-extrabold uppercase tracking-wider text-text-dim"
+                        className="pb-1 text-center text-[11px] font-extrabold uppercase tracking-wider text-(--tm)"
                       >
                         {day}
                       </div>
@@ -467,13 +463,13 @@ const DatePicker = forwardRef(function DatePicker(
 
                       let tone;
                       if (isSelected) {
-                        tone = "bg-primary font-extrabold text-primary-foreground";
+                        tone = "bg-(--p) font-extrabold text-(--bgs)";
                       } else if (isDisabled) {
-                        tone = "cursor-not-allowed text-text-main opacity-30";
+                        tone = "cursor-not-allowed text-(--tp) opacity-30";
                       } else if (isToday) {
-                        tone = "border-[1.5px] border-primary text-primary hover:bg-primary-subtle";
+                        tone = "border-[1.5px] border-(--p) text-(--p) hover:bg-(--pale)";
                       } else {
-                        tone = "text-text-main hover:bg-primary-subtle hover:text-primary";
+                        tone = "text-(--tp) hover:bg-(--pale) hover:text-(--p)";
                       }
 
                       return (
@@ -490,7 +486,7 @@ const DatePicker = forwardRef(function DatePicker(
                             year: "numeric",
                           })}
                           onClick={() => selectValue(dateValue)}
-                          className={`flex h-9 w-9 items-center justify-center rounded-full text-[0.82rem] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${tone}`}
+                          className={`flex h-9 w-9 items-center justify-center rounded-full text-[0.82rem] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--p)/30 ${tone}`}
                         >
                           {date.getDate()}
                         </button>
@@ -503,7 +499,6 @@ const DatePicker = forwardRef(function DatePicker(
                       type="button"
                       variant="ghost"
                       size="xs"
-                      autoIcon={false}
                       onClick={() => selectValue("")}
                       disabled={!selectedValue || required || readOnly}
                     >
@@ -511,9 +506,9 @@ const DatePicker = forwardRef(function DatePicker(
                     </Button>
                     <Button
                       type="button"
-                      variant="primarySubtle"
+                      variant="outline"
                       size="xs"
-                      autoIcon={false}
+                      className="border-(--bd2)"
                       onClick={() => selectValue(todayValue)}
                       disabled={readOnly || Boolean(isTodayOutOfRange)}
                     >
@@ -528,24 +523,27 @@ const DatePicker = forwardRef(function DatePicker(
                 <>
                   {drillHeader("Select Month")}
                   <div className="grid h-[250px] grid-cols-3 grid-rows-4 gap-2 py-1">
-                    {MONTHS.map((m, i) => (
-                      <Button
-                        key={m}
-                        type="button"
-                        variant={i === visibleMonth ? "selected" : "secondary"}
-                        size="fullwidth"
-                        autoIcon={false}
-                        aria-label={m}
-                        className={`${GRID_BTN} h-full`}
-                        disabled={isMonthDisabled(i)}
-                        onClick={() => {
-                          showMonth(visibleYear, i);
-                          setDateView("calendar");
-                        }}
-                      >
-                        {m.slice(0, 3)}
-                      </Button>
-                    ))}
+                    {MONTHS.map((m, i) => {
+                      const isSel = i === visibleMonth;
+                      return (
+                        <Button
+                          key={m}
+                          type="button"
+                          variant="secondary"
+                          size="md"
+                          isFullWidth
+                          aria-label={m}
+                          className={`${GRID_BTN} h-full ${isSel ? "bg-(--pale) border-(--p) text-(--p)" : ""}`}
+                          disabled={isMonthDisabled(i)}
+                          onClick={() => {
+                            showMonth(visibleYear, i);
+                            setDateView("calendar");
+                          }}
+                        >
+                          {m.slice(0, 3)}
+                        </Button>
+                      );
+                    })}
                   </div>
                 </>
               )}
@@ -556,26 +554,29 @@ const DatePicker = forwardRef(function DatePicker(
                   {drillHeader("Select Year")}
                   <div
                     ref={yearScrollRef}
-                    className="relative grid max-h-[250px] grid-cols-3 gap-2 overflow-y-auto rounded-2xl py-1 pr-1"
+                    className="relative grid max-h-[250px] grid-cols-3 gap-2 overflow-y-auto rounded-[var(--r-xl)] py-1 pr-1"
                   >
-                    {years.map((y) => (
-                      <Button
-                        key={y}
-                        type="button"
-                        variant={y === visibleYear ? "selected" : "secondary"}
-                        size="fullwidth"
-                        autoIcon={false}
-                        data-active={y === visibleYear}
-                        className={`${GRID_BTN} py-2.5`}
-                        disabled={isYearDisabled(y)}
-                        onClick={() => {
-                          showMonth(y, visibleMonth);
-                          setDateView("calendar");
-                        }}
-                      >
-                        {y}
-                      </Button>
-                    ))}
+                    {years.map((y) => {
+                      const isSel = y === visibleYear;
+                      return (
+                        <Button
+                          key={y}
+                          type="button"
+                          variant="secondary"
+                          size="md"
+                          isFullWidth
+                          data-active={isSel}
+                          className={`${GRID_BTN} py-2.5 ${isSel ? "bg-(--pale) border-(--p) text-(--p)" : ""}`}
+                          disabled={isYearDisabled(y)}
+                          onClick={() => {
+                            showMonth(y, visibleMonth);
+                            setDateView("calendar");
+                          }}
+                        >
+                          {y}
+                        </Button>
+                      );
+                    })}
                   </div>
                 </>
               )}

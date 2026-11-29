@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { LuUserPlus, LuUsers } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import Input from "@/components/shared/Input";
+import DatePicker from "@/components/shared/DatePicker";
 import RadioGroup from "@/components/shared/RadioGroup";
 import Select from "@/components/shared/Select";
 import { useToast } from "@/components/shared/ToastProvider";
@@ -132,9 +133,8 @@ export default function GuestMealPanel({
             onChange={(event) => update("guestName", event.target.value)}
             placeholder={t("shell.optional")}
           />
-          <Input
+          <DatePicker
             size="lg"
-            type="date"
             label={t("exp.date")}
             value={form.date}
             onChange={(event) => update("date", event.target.value)}

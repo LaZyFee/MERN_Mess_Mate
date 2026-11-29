@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   LuBookOpen,
   LuHouse,
@@ -32,6 +33,8 @@ const MOBILE_NAV = [
   { key: "home", href: "/dashboard", icon: LuHouse },
   { key: "inbox", href: "/inbox", icon: LuBell },
   { key: "profile", href: "/profile", icon: LuUser },
+  { key: "support", href: "/support", icon: LuLifeBuoy },
+  { key: "guide", href: "/guide", icon: LuBookOpen },
 ];
 
 function isActive(pathname, key) {
@@ -47,6 +50,8 @@ function isActive(pathname, key) {
 export default function AppChrome({ children }) {
   const t = useT();
   const pathname = usePathname() || "/";
+  const router = useRouter();
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
     <div className="min-h-[100dvh] bg-(--bg) relative">
@@ -69,6 +74,8 @@ export default function AppChrome({ children }) {
             type="button"
             className="inline-flex size-11 items-center justify-center rounded-full bg-(--pale) text-(--p) transition-colors hover:bg-(--bgm) lg:hidden"
             aria-label="Toggle sidebar"
+            aria-expanded={mobileSidebarOpen}
+            onClick={() => setMobileSidebarOpen((v) => !v)}
           >
             <LuMenu size={20} />
           </button>
@@ -141,6 +148,7 @@ export default function AppChrome({ children }) {
                   aria-current={active ? "page" : undefined}
                   className={`flex min-h-14 flex-col items-center justify-center gap-1 px-0.5 text-[10px] font-semibold no-underline transition-colors ${active ? "text-(--p)" : "text-(--tm)"
                     }`}
+                  onClick={() => setMobileSidebarOpen(false)}
                 >
                   <span
                     className={`grid size-8 place-items-center rounded-xl transition-colors ${active ? "bg-(--pale)" : ""
@@ -155,6 +163,63 @@ export default function AppChrome({ children }) {
           })}
         </ul>
       </nav>
+
+      {/* Mobile sidebar drawer — overlay panel opened from the header hamburger */}
+      {mobileSidebarOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-49 bg-(--tp)/40 backdrop-blur-sm lg:hidden"
+            aria-hidden="true"
+            onClick={() => setMobileSidebarOpen(false)}
+          />
+          <aside
+            className="fixed inset-y-0 left-0 z-50 w-[min(260px,85vw)] flex flex-col bg-(--bgs) border-r border-(--bd) shadow-xl lg:hidden transform transition-transform duration-300 ease-in-out -translate-x-full"
+            style={{ transform: mobileSidebarOpen ? "translateX(0)" : "translateX(-100%)" }}
+            aria-label={t("shell.primaryNav")}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-(--bd)">
+              <h2 className="text-sm font-semibold text-(--tp)">{t("shell.menu")}</h2>
+              <button
+                type="button"
+                className="size-9 rounded-full bg-(--bgm) text-(--tp) hover:bg-(--pale) transition-colors"
+                aria-label="Close sidebar"
+                onClick={() => setMobileSidebarOpen(false)}
+              >
+                <span className="size-5">✕</span>
+              </button>
+            </div>
+            <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+              {SIDEBAR_NAV.map(({ key, href, icon: Icon, labelKey }) => {
+                const active = isActive(pathname, key);
+                return (
+                  <Link
+                    key={key}
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium no-underline transition-colors ${active
+                        ? "bg-(--pale) text-(--p)"
+                        : "text-(--ts) hover:bg-(--bgm) hover:text-(--p)"
+                      }`}
+                    onClick={() => setMobileSidebarOpen(false)}
+                  >
+                    <Icon size={18} />
+                    <span>{labelKey ? t(labelKey) : t(`shell.${key}`)}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className="p-3 border-t border-(--bd)">
+              <Link
+                href="/support"
+                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-(--ts) no-underline hover:bg-(--bgm) hover:text-(--p) transition-colors"
+                onClick={() => setMobileSidebarOpen(false)}
+              >
+                <LuLifeBuoy size={18} /> {t("shell.support")}
+              </Link>
+            </div>
+          </aside>
+        </>
+      )}
     </div>
   );
 }

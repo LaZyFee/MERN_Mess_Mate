@@ -12,6 +12,13 @@ export default function Error({ error, reset }) {
     console.error(error);
   }, [error]);
 
+  // Next.js serializes errors passed to error.jsx. They may carry `message`,
+  // `stack` and `digest`. Show whichever fields are available so the user
+  // (and support) can see what went wrong instead of a blank details block.
+  const errorMessage = error?.message || error?.digest || String(error ?? "");
+  const errorStack = error?.stack;
+  const hasErrorDetails = Boolean(errorMessage || errorStack);
+
   return (
     <main className="relative isolate grid min-h-[100dvh] place-items-center overflow-hidden bg-(--bg) px-4 py-10 text-(--tp) sm:px-6">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[55vh] bg-gradient-to-b from-(--pale) to-transparent" />
@@ -30,14 +37,29 @@ export default function Error({ error, reset }) {
         <p className="mx-auto mt-3 max-w-md text-base leading-relaxed text-(--ts)">
           {t("shell.errorBody")}
         </p>
-        {error?.message && (
-          <details className="mx-auto mt-6 max-w-lg rounded-xl border border-(--bd) bg-(--bgs) text-left">
+        {hasErrorDetails && (
+          <details className="mx-auto mt-6 max-w-lg rounded-xl border border-(--bd) bg-(--bgs) text-left open">
             <summary className="flex min-h-12 cursor-pointer items-center rounded-xl px-4 text-sm font-semibold text-(--ts) hover:bg-(--bgm)">
               Error details
             </summary>
-            <pre className="max-h-48 overflow-auto border-t border-(--bd) px-4 py-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-(--tm)">
-              {error.message}
-            </pre>
+            <div className="border-t border-(--bd) px-4 py-3 space-y-2">
+              {errorMessage && (
+                <>
+                  <p className="text-xs font-semibold text-(--tm) uppercase tracking-wider">Message</p>
+                  <pre className="max-h-48 overflow-auto border border-(--bd) rounded-lg p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-(--tm) bg-(--bgm)">
+                    {errorMessage}
+                  </pre>
+                </>
+              )}
+              {errorStack && (
+                <>
+                  <p className="text-xs font-semibold text-(--tm) uppercase tracking-wider">Stack</p>
+                  <pre className="max-h-48 overflow-auto border border-(--bd) rounded-lg p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-(--tm) bg-(--bgm)">
+                    {errorStack}
+                  </pre>
+                </>
+              )}
+            </div>
           </details>
         )}
 

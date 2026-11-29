@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { LuCalendarX, LuPlay, LuUpload, LuEye, LuCode } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import Input from "@/components/shared/Input";
+import DatePicker from "@/components/shared/DatePicker";
 import Select from "@/components/shared/Select";
 import Textarea from "@/components/shared/Textarea";
 import { useToast } from "@/components/shared/ToastProvider";
@@ -103,8 +104,8 @@ export default function AdminMealTools({ groupId, memberships, enabledSlots }) {
       <SectionCard icon={LuCalendarX} title={t("meals.absent")} subtitle={t("exp.date")}>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
-            <Input size="lg" type="date" label={t("stmt.prev")} value={from} onChange={(event) => setFrom(event.target.value)} />
-            <Input size="lg" type="date" label={t("stmt.next")} value={to} onChange={(event) => setTo(event.target.value)} />
+            <DatePicker size="lg" label={t("stmt.prev")} value={from} onChange={(event) => setFrom(event.target.value)} />
+            <DatePicker size="lg" label={t("stmt.next")} value={to} onChange={(event) => setTo(event.target.value)} />
           </div>
           <Select
             size="lg"

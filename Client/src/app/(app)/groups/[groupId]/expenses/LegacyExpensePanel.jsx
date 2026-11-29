@@ -8,6 +8,7 @@ import { useState } from "react";
 import { LuChevronDown, LuChevronUp, LuPlus, LuTrash2, LuHistory } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import Input from "@/components/shared/Input";
+import DatePicker from "@/components/shared/DatePicker";
 import Select from "@/components/shared/Select";
 import { useToast } from "@/components/shared/ToastProvider";
 import { expensesApi } from "@/lib/api/expenses";
@@ -127,7 +128,7 @@ export default function LegacyExpensePanel({ groupId, categories, onChanged }) {
                 {t("exp.legacyHint")}
               </p>
               <div className="grid grid-cols-2 gap-2">
-                <Input size="md" type="date" label={t("exp.date")} value={date} onChange={(e) => setDate(e.target.value)} />
+                <DatePicker size="md" label={t("exp.date")} value={date} onChange={(e) => setDate(e.target.value)} />
                 <Input
                   size="md"
                   type="number"

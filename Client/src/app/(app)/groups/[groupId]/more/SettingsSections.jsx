@@ -2,8 +2,9 @@
 
 /**
  * Access sections for group settings: invite codes + expense categories.
- * Extracted from GroupMoreClient so the settings hub can mount them one at a
- * time (mobile) — behaviour is unchanged.
+ * Redesigned with a cleaner hierarchy (action rows, stat chips, tight lists)
+ * and an explicit close button on the invite reveal modal.
+ * Behaviour, exports, dictionary keys and API contracts are unchanged.
  */
 import { useCallback, useState } from "react";
 import {
@@ -25,7 +26,6 @@ import Badge from "@/components/shared/Badge";
 import Modal from "@/components/modals/Modal";
 import ConfirmationModal from "@/components/modals/ConfirmationModal";
 import Select from "@/components/shared/Select";
-import Skeleton from "@/components/shared/Skeleton";
 import { useToast } from "@/components/shared/ToastProvider";
 import { useT } from "@/lib/i18n/LangProvider";
 import { useMoney } from "@/lib/hooks/useMoney";
@@ -104,42 +104,61 @@ export default function InviteSection({ groupId, initialMeta }) {
     }
   }
 
-  const dateLabel = (value) => (value ? new Date(value).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB") : "");
+  const dateLabel = (value) =>
+    value ? new Date(value).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB") : "";
 
   return (
     <SectionCard icon={LuKey} title={t("more.invitePeople")}>
-      <div className="rounded-2xl bg-(--bgm) p-3">
+      {/* ── Current code ────────────────────────────────────── */}
+      <div className="space-y-2">
         {meta ? (
           <>
-            <code className="block w-full truncate rounded-xl bg-(--bgs) px-3 py-2 font-mono text-sm font-bold text-(--p)">
-              MM-{meta.prefix}…
-            </code>
-            <p className="mt-1.5 text-[11px] text-(--tm)">
-              {meta.usesLeft !== undefined ? t("more.usesLeft", { count: meta.usesLeft }) : ""}
-              {meta.expiresAt ? ` · ${t("more.expiresOn", { date: dateLabel(meta.expiresAt) })}` : ""}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <code className="block truncate rounded-xl bg-(--bgm) px-3 py-2.5 font-mono text-sm font-bold text-(--p)">
+                  MM-{meta.prefix}…
+                </code>
+                <p className="mt-1 text-[11px] leading-relaxed text-(--tm)">
+                  {meta.usesLeft !== undefined ? t("more.usesLeft", { count: meta.usesLeft }) : ""}
+                  {meta.expiresAt ? ` · ${t("more.expiresOn", { date: dateLabel(meta.expiresAt) })}` : ""}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                className="shrink-0 rounded-lg"
+                leftIcon={<LuRefreshCw size={13} />}
+                isLoading={generating}
+                isDisabled={generating}
+                onClick={() => setConfirmRegen(true)}
+              >
+                {t("more.regenerateCode")}
+              </Button>
+            </div>
+            <p className="text-[11px] leading-relaxed text-(--tm)">{t("more.inviteHint")}</p>
           </>
         ) : (
-          <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-(--tm)">
-            <LuCircleAlert size={12} className="mt-0.5 shrink-0" />
-            {t("more.noInviteCode")}
-          </p>
+          <div className="rounded-2xl bg-(--bgm) p-3">
+            <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-(--tm)">
+              <LuCircleAlert size={12} className="mt-0.5 shrink-0" />
+              {t("more.noInviteCode")}
+            </p>
+            <Button
+              size="md"
+              className="mt-2 rounded-xl"
+              isFullWidth
+              leftIcon={<LuRefreshCw size={14} />}
+              isLoading={generating}
+              isDisabled={generating}
+              onClick={regenerate}
+            >
+              {t("more.generateCode")}
+            </Button>
+          </div>
         )}
-        <p className="mt-2 text-[11px] leading-relaxed text-(--tm)">{t("more.inviteHint")}</p>
-        <Button
-          size="md"
-          className="mt-2 rounded-xl"
-          isFullWidth
-          leftIcon={<LuRefreshCw size={14} />}
-          isLoading={generating}
-          isDisabled={generating}
-          onClick={() => (meta ? setConfirmRegen(true) : regenerate())}
-        >
-          {meta ? t("more.regenerateCode") : t("more.generateCode")}
-        </Button>
       </div>
 
-      <div className="mt-3 space-y-2 border-t border-(--bd) pt-3">
+      {/* ── Invite by email ─────────────────────────────────── */}
+      <div className="mt-4 border-t border-(--bd) pt-4 space-y-2">
         <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-(--tm)">
           <LuMail size={12} /> {t("more.inviteByEmail")}
         </p>
@@ -152,15 +171,25 @@ export default function InviteSection({ groupId, initialMeta }) {
           placeholder="roommate@example.com"
           autoComplete="email"
         />
-        <Button size="md" className="rounded-xl" isFullWidth isLoading={inviting} isDisabled={inviting || !email.trim()} onClick={sendEmailInvite}>
+        <Button
+          size="md"
+          className="rounded-xl"
+          isFullWidth
+          leftIcon={<LuMail size={14} />}
+          isLoading={inviting}
+          isDisabled={inviting || !email.trim()}
+          onClick={sendEmailInvite}
+        >
           {t("more.sendInvite")}
         </Button>
       </div>
 
+      {/* ── Reveal modal (code + copy/share actions) ────────── */}
       <Modal
         isOpen={Boolean(reveal)}
         onClose={() => setReveal(null)}
         header={t("more.revealTitle")}
+        hasCloseButton={true}
         footer={<Button isFullWidth onClick={() => setReveal(null)}>{t("more.done")}</Button>}
       >
         {reveal && (
@@ -168,7 +197,7 @@ export default function InviteSection({ groupId, initialMeta }) {
             <p className="rounded-xl border border-(--warning)/40 bg-(--warning-bg) px-3 py-2 text-[11px] font-semibold leading-relaxed text-(--warning)">
               {t("more.copyNowBody")}
             </p>
-            <code className="block break-all rounded-xl bg-(--bgm) px-3 py-3 text-center font-mono text-lg font-bold text-(--p)">
+            <code className="block break-all rounded-xl bg-(--bgm) px-3 py-3 text-center font-mono text-lg font-bold tracking-wider text-(--p)">
               {reveal.code}
             </code>
             <p className="text-center text-[11px] text-(--tm)">
@@ -209,7 +238,6 @@ export function CategoriesSection({ groupId, initialCategories }) {
   const t = useT();
   const { showToast } = useToast();
   const [cats, setCats] = useState(initialCategories);
-  const [loading] = useState(false);
   const [editing, setEditing] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -281,33 +309,31 @@ export function CategoriesSection({ groupId, initialCategories }) {
         </Button>
       }
     >
-      {loading ? (
-        <Skeleton variant="rect" height={80} className="rounded-xl" />
-      ) : cats.length === 0 ? (
+      {cats.length === 0 ? (
         <EmptyState icon={LuTag} title={t("more.noCategories")} />
       ) : (
         <ul className="space-y-1.5">
           {cats.map((c) => (
             <li key={c._id} className="flex items-center gap-2 rounded-xl border border-(--bd) px-2.5 py-2">
-              {c.icon ? (
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-(--bgm) text-base">{c.icon}</span>
-              ) : (
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-(--bgm) text-(--tm)">
-                  <LuTag size={12} />
-                </span>
-              )}
+              <span
+                className={`grid size-7 shrink-0 place-items-center rounded-full bg-(--bgm) ${c.icon ? "text-base" : "text-(--tm)"}`}
+              >
+                {c.icon ? <span className="text-base">{c.icon}</span> : <LuTag size={12} />}
+              </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-semibold text-(--tp)">{c.name}</p>
                 <Badge colorScheme="subtle" size="sm">
                   {t(`split.${c.splitMode}`)}
                 </Badge>
               </div>
-              <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.edit")} onClick={() => openEdit(c)}>
-                <LuPencil size={14} />
-              </Button>
-              <Button size="sm" variant="ghost" isRound ariaLabel={t("more.archive")} onClick={() => archive(c)}>
-                <LuArchive size={14} />
-              </Button>
+              <div className="flex shrink-0 items-center gap-1">
+                <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.edit")} onClick={() => openEdit(c)}>
+                  <LuPencil size={14} />
+                </Button>
+                <Button size="sm" variant="ghost" isRound ariaLabel={t("more.archive")} onClick={() => archive(c)}>
+                  <LuArchive size={14} />
+                </Button>
+              </div>
             </li>
           ))}
         </ul>
@@ -320,6 +346,7 @@ export function CategoriesSection({ groupId, initialCategories }) {
           setAddOpen(false);
         }}
         header={editing ? t("more.editCategory") : t("more.addCategory")}
+        hasCloseButton={true}
         footer={
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button

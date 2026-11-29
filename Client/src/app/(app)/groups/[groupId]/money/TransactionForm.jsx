@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { LuSend } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import Input from "@/components/shared/Input";
+import DatePicker from "@/components/shared/DatePicker";
 import Select from "@/components/shared/Select";
 import { useToast } from "@/components/shared/ToastProvider";
 import { moneyApi } from "@/lib/api/money";
@@ -209,9 +210,8 @@ export default function TransactionForm({ groupId, memberships = [], funds = [],
           value={reference}
           onChange={(event) => setReference(event.target.value)}
         />
-        <Input
+        <DatePicker
           size="lg"
-          type="date"
           label={t("money.paidOn")}
           value={paidAt}
           onChange={(event) => setPaidAt(event.target.value)}

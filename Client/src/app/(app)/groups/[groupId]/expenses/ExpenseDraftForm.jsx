@@ -10,6 +10,7 @@ import { LuUserRound, LuPlus, LuSparkles } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import Checkbox from "@/components/shared/Checkbox";
 import Input from "@/components/shared/Input";
+import DatePicker from "@/components/shared/DatePicker";
 import { useToast } from "@/components/shared/ToastProvider";
 import { dhakaToday, toMonthString } from "@/lib/utils/format";
 import { useT } from "@/lib/i18n/LangProvider";
@@ -179,11 +180,10 @@ export default function ExpenseDraftForm({
 
       {/* ── Header fields ────────────────────────────────────── */}
       <div className="grid grid-cols-2 gap-2">
-        <Input
+        <DatePicker
           label={t("exp.date")}
           isRequired
           size="md"
-          type="date"
           value={draft.date}
           onChange={(event) => update({ date: event.target.value })}
         />

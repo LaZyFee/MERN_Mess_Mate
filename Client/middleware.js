@@ -30,7 +30,7 @@ export function middleware(request) {
   if (pathname === "/" && hasSession) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
-    response = NextResponse.rewrite(url);
+    response = NextResponse.redirect(url);
   } else if (isProtected && !hasSession) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";

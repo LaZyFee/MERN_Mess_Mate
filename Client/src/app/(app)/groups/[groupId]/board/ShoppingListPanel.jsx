@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LuListChecks, LuPlus, LuReceipt, LuRefreshCw, LuTrash2, LuShoppingBasket } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import Input from "@/components/shared/Input";
+import DatePicker from "@/components/shared/DatePicker";
 import Modal from "@/components/modals/Modal";
 import Select from "@/components/shared/Select";
 import Skeleton from "@/components/shared/Skeleton";
@@ -297,7 +298,7 @@ export default function ShoppingListPanel({ groupId, initialList = null, initial
           <p className="rounded-xl bg-(--bgm) px-3 py-2 text-xs text-(--tm)">
             {n(openCount)} · {fmt(estimate)}
           </p>
-          <Input size="lg" type="date" label={t("exp.date")} value={convertForm.date} onChange={(event) => setConvertForm((f) => ({ ...f, date: event.target.value }))} />
+          <DatePicker size="lg" label={t("exp.date")} value={convertForm.date} onChange={(event) => setConvertForm((f) => ({ ...f, date: event.target.value }))} />
           <Input size="lg" label={t("exp.supplier")} value={convertForm.supplierName} onChange={(event) => setConvertForm((f) => ({ ...f, supplierName: event.target.value }))} />
           <Select
             size="lg"

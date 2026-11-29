@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LuCheck, LuRefreshCw, LuScale, LuCircleCheck, LuCircleAlert, LuCoins } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import Input from "@/components/shared/Input";
+import DatePicker from "@/components/shared/DatePicker";
 import Select from "@/components/shared/Select";
 import Skeleton from "@/components/shared/Skeleton";
 import { useToast } from "@/components/shared/ToastProvider";
@@ -196,7 +197,7 @@ export default function ReconciliationPanel({ groupId }) {
           onChange={(event) => setAccountId(event.target.value)}
         />
         <div className="grid grid-cols-2 gap-2">
-          <Input size="md" type="date" label={t("recon.asOf")} value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+          <DatePicker size="md" label={t("recon.asOf")} value={asOf} onChange={(e) => setAsOf(e.target.value)} />
           <Input
             size="md"
             type="number"

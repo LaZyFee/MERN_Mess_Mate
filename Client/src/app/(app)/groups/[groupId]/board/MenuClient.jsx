@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LuChefHat, LuPlus, LuRefreshCw, LuSave, LuTrash2, LuSun } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import Input from "@/components/shared/Input";
+import DatePicker from "@/components/shared/DatePicker";
 import Select from "@/components/shared/Select";
 import { useToast } from "@/components/shared/ToastProvider";
 import { routinesApi } from "@/lib/api/routines";
@@ -182,9 +183,8 @@ export default function MenuClient({ groupId, initialPlans = [], canEdit = false
         subtitle={weekStart}
         actions={
           <>
-            <Input
+            <DatePicker
               size="sm"
-              type="date"
               value={weekStart}
               onChange={(event) => setWeekStart(startOfWeek(event.target.value))}
               aria-label={t("board.weekStarting")}

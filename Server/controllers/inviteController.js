@@ -115,7 +115,7 @@ export const createInviteCode = async (req, res, next) => {
 
         res.status(201).json({
             code,
-            inviteLink: `${process.env.FRONTEND_URL || 'http://localhost:5174'}/join/${code}`,
+            inviteLink: `${process.env.FRONTEND_URL || 'http://localhost:5174'}/join/${code}?groupId=${encodeURIComponent(groupId)}`,
             expiresAt,
             maxUses: doc.maxUses,
         });

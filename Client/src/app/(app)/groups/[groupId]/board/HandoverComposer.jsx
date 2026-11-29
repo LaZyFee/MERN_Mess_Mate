@@ -9,6 +9,7 @@ import { useState } from "react";
 import { LuCheck, LuPlus, LuTrash2, LuUsers, LuClipboardList } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import Input from "@/components/shared/Input";
+import DatePicker from "@/components/shared/DatePicker";
 import Select from "@/components/shared/Select";
 import Textarea from "@/components/shared/Textarea";
 import { useToast } from "@/components/shared/ToastProvider";
@@ -91,8 +92,8 @@ export default function HandoverComposer({ groupId, memberships = [], activeHand
       <SectionCard icon={LuClipboardList} title={t("board.handover")} subtitle={t("board.notes")}>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
-            <Input size="md" type="date" label={t("stmt.prev")} value={from} onChange={(event) => setFrom(event.target.value)} />
-            <Input size="md" type="date" label={t("stmt.next")} value={to} min={from} onChange={(event) => setTo(event.target.value)} />
+            <DatePicker size="md" label={t("stmt.prev")} value={from} onChange={(event) => setFrom(event.target.value)} />
+            <DatePicker size="md" label={t("stmt.next")} value={to} min={from} onChange={(event) => setTo(event.target.value)} />
           </div>
           <Select
             size="lg"

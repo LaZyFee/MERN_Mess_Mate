@@ -9,13 +9,17 @@ import { useToast } from "@/components/shared/ToastProvider";
 import { groupsApi } from "@/lib/api/groups";
 import { useT } from "@/lib/i18n/LangProvider";
 
-function JoinForm({ initialCode }) {
+function JoinForm({ initialCode, initialGroupId }) {
   const t = useT();
   const { showToast } = useToast();
   const [code, setCode] = useState(initialCode);
-  const [groupId, setGroupId] = useState("");
+  const [groupId, setGroupId] = useState(initialGroupId);
   const [loading, setLoading] = useState(false);
   const isGroupCode = /^MM-[A-Z2-9]{6}$/i.test(code.trim());
+  // When groupId is supplied (invite link carries ?groupId=), use the modern
+  // instant-join endpoint (/api/invite/join-by-code) instead of the legacy
+  // code-only path that merely creates a pending request awaiting approval.
+  const hasGroupId = Boolean(groupId.trim());
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -23,13 +27,17 @@ function JoinForm({ initialCode }) {
       showToast({ status: "error", title: t("join.error.emptyCode") });
       return;
     }
-    if (!isGroupCode && !groupId.trim()) {
+    if (!hasGroupId && !isGroupCode && !groupId.trim()) {
       showToast({ status: "error", title: t("join.error.emptyGroupId") });
       return;
     }
     setLoading(true);
     try {
-      if (isGroupCode) {
+      if (hasGroupId) {
+        // Modern instant-join: code + groupId from invite link → immediate membership.
+        await groupsApi.joinByCode({ code: code.trim(), groupId: groupId.trim() });
+      } else if (isGroupCode) {
+        // Legacy code-only → creates a pending request awaiting admin approval.
         await groupsApi.requestJoinByCode(code.trim());
       } else {
         await groupsApi.joinByCode({ code: code.trim(), groupId: groupId.trim() });
@@ -65,7 +73,7 @@ function JoinForm({ initialCode }) {
         helperText={t("join.helper.code")}
         autoComplete="off"
       />
-      {!isGroupCode && <Input
+      {!hasGroupId && !isGroupCode && <Input
         label={t("join.groupId")}
         isRequired
         value={groupId}
@@ -90,7 +98,7 @@ function JoinForm({ initialCode }) {
   );
 }
 
-export default function JoinClient({ initialCode = "" }) {
+export default function JoinClient({ initialCode = "", initialGroupId = "" }) {
   const t = useT();
   return (
     <div className="min-h-[100dvh] bg-(--bg) overflow-x-hidden">
@@ -103,7 +111,7 @@ export default function JoinClient({ initialCode = "" }) {
         description={t("join.subtitle")}
       />
       <div className="mx-auto min-w-0 w-full px-3 sm:px-6 pb-[calc(16px+env(safe-area-inset-bottom))]">
-        <JoinForm initialCode={initialCode} />
+        <JoinForm initialCode={initialCode} initialGroupId={initialGroupId} />
       </div>
     </div>
   );
