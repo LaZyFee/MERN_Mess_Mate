@@ -1,12 +1,12 @@
 "use client";
 
 /**
- * Money tab — balance, ledger list, new transaction, fund accounts.
- * Mobile-first: segmented views instead of a tab bar + panels, filter sheet that
- * collapses, and an empty state with a direct CTA.
+ * Money tab (redesigned, logic unchanged).
+ * Balance panel first, then one segmented switch. The list header is a single
+ * ledger-style line: filter chip, refresh, and "n entries · total".
  */
 import { useCallback, useMemo, useState } from "react";
-import { LuBanknote, LuList, LuPlus, LuWallet, LuFilter, LuRefreshCw } from "react-icons/lu";
+import { LuBanknote, LuList, LuPlus, LuWallet, LuListFilter, LuRefreshCw, LuX } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import Select from "@/components/shared/Select";
 import Skeleton from "@/components/shared/Skeleton";
@@ -24,7 +24,6 @@ import MyBalanceCard from "./MyBalanceCard";
 
 const STATUS_VALUES = ["", "submitted", "confirmed", "rejected", "reversed"];
 const KIND_VALUES = ["", "contribution", "payout", "supplier_payment", "member_settlement", "transfer", "fee"];
-
 const TREASURER_ROLES = ["owner", "manager", "treasurer"];
 
 export default function MoneyClient({
@@ -120,10 +119,7 @@ export default function MoneyClient({
     refresh(true);
   };
 
-  const fundTotal = useMemo(
-    () => funds.reduce((sum, fund) => sum + Number(fund.balancePoisha || 0), 0),
-    [funds],
-  );
+  const fundTotal = useMemo(() => funds.reduce((sum, fund) => sum + Number(fund.balancePoisha || 0), 0), [funds]);
   const activeFilterCount = (status ? 1 : 0) + (kind ? 1 : 0);
 
   return (
@@ -148,19 +144,20 @@ export default function MoneyClient({
               type="button"
               onClick={() => setFiltersOpen((v) => !v)}
               aria-expanded={filtersOpen}
-              className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors ${filtersOpen || activeFilterCount
-                  ? "border-(--p) bg-(--pale) text-(--p)"
-                  : "border-(--bd) bg-(--bgs) text-(--ts)"
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--p)/50 ${filtersOpen || activeFilterCount
+                ? "border-(--p) bg-(--pale) text-(--p)"
+                : "border-(--bd) bg-(--bgs) text-(--ts)"
                 }`}
             >
-              <LuFilter size={14} />
+              <LuListFilter size={14} aria-hidden="true" />
               {t("exp.status")}
-              {activeFilterCount > 0 && (
-                <span className="grid size-4 place-items-center rounded-full bg-(--p) text-[9px] font-bold text-(--bgs)">
-                  {activeFilterCount}
-                </span>
-              )}
+              {activeFilterCount > 0 && <span className="tabular-nums">· {n(activeFilterCount)}</span>}
             </button>
+            {activeFilterCount > 0 && (
+              <Button size="sm" variant="ghost" leftIcon={<LuX size={13} />} onClick={() => applyFilters({ status: "", kind: "" })}>
+                {t("exp.clear")}
+              </Button>
+            )}
             <Button
               size="sm"
               variant="ghost"
@@ -174,27 +171,15 @@ export default function MoneyClient({
             >
               <LuRefreshCw size={15} />
             </Button>
-            <p className="ml-auto text-[11px] font-semibold text-(--tm)">
-              {n(transactions.length)} · {fmt(transactions.reduce((s, tx) => s + Number(tx.amount || 0), 0))}
+            <p className="ml-auto text-sm tabular-nums text-(--tm)">
+              {n(transactions.length)} · <span className="font-semibold text-(--ts)">{fmt(transactions.reduce((s, tx) => s + Number(tx.amount || 0), 0))}</span>
             </p>
           </div>
 
           {filtersOpen && (
             <div className="grid grid-cols-1 gap-2 rounded-2xl border border-(--bd) bg-(--bgs) p-3 sm:grid-cols-2">
-              <Select
-                size="md"
-                label={t("exp.status")}
-                options={statusOptions}
-                value={status}
-                onChange={(e) => applyFilters({ status: e.target.value })}
-              />
-              <Select
-                size="md"
-                label={t("money.kind")}
-                options={kindOptions}
-                value={kind}
-                onChange={(e) => applyFilters({ kind: e.target.value })}
-              />
+              <Select size="md" label={t("exp.status")} options={statusOptions} value={status} onChange={(e) => applyFilters({ status: e.target.value })} />
+              <Select size="md" label={t("money.kind")} options={kindOptions} value={kind} onChange={(e) => applyFilters({ kind: e.target.value })} />
             </div>
           )}
 
@@ -220,26 +205,13 @@ export default function MoneyClient({
           ) : (
             <div className="space-y-2">
               {transactions.map((tx) => (
-                <TransactionCard
-                  key={tx._id}
-                  groupId={groupId}
-                  tx={tx}
-                  canTreasurer={canTreasurer}
-                  onChanged={afterChange}
-                />
+                <TransactionCard key={tx._id} groupId={groupId} tx={tx} canTreasurer={canTreasurer} onChanged={afterChange} />
               ))}
             </div>
           )}
 
           {hasMore && (
-            <Button
-              variant="outline"
-              size="md"
-              isFullWidth
-              className="rounded-xl"
-              isLoading={loadingMore}
-              onClick={() => refresh(false)}
-            >
+            <Button variant="outline" size="md" isFullWidth className="rounded-xl" isLoading={loadingMore} onClick={() => refresh(false)}>
               {t("shell.loadMore")}
             </Button>
           )}
@@ -261,18 +233,8 @@ export default function MoneyClient({
       )}
 
       {view === "funds" && (
-        <SectionCard
-          icon={LuWallet}
-          title={t("money.fundAccounts")}
-          subtitle={`${t("money.totalBalance")} · ${fmt(fundTotal)}`}
-        >
-          <FundsPanel
-            groupId={groupId}
-            funds={funds}
-            memberships={initialMemberships}
-            role={role}
-            onChanged={afterChange}
-          />
+        <SectionCard icon={LuWallet} title={t("money.fundAccounts")} subtitle={`${t("money.totalBalance")} · ${fmt(fundTotal)}`}>
+          <FundsPanel groupId={groupId} funds={funds} memberships={initialMemberships} role={role} onChanged={afterChange} />
         </SectionCard>
       )}
     </div>

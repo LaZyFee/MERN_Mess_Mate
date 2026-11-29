@@ -11,6 +11,7 @@ import Button from "@/components/shared/Button";
 import Skeleton from "@/components/shared/Skeleton";
 import { useToast } from "@/components/shared/ToastProvider";
 import { inboxApi } from "@/lib/api/platform";
+import { useAuthStore } from "@/lib/store/authStore";
 import { onRealtime } from "@/components/realtime/RealtimeProvider";
 
 const KIND_LINKS = {
@@ -51,6 +52,11 @@ export default function InboxBell() {
   const [cursor, setCursor] = useState(null);
   const [hasMore, setHasMore] = useState(false);
   const panelRef = useRef(null);
+  // AuthHydrator seeds this from the server-rendered session. The badge must not
+  // probe on its own before that answer lands — on a stale `mm_at` it fired a
+  // second /users/profile 401 on every page load.
+  const authHydrated = useAuthStore((s) => s.hydrated);
+  const authUser = useAuthStore((s) => s.user);
 
   const loadCount = useCallback(async () => {
     try {
@@ -77,6 +83,7 @@ export default function InboxBell() {
   }, [showToast]);
 
   useEffect(() => {
+    if (!authHydrated && !authUser) return undefined;
     loadCount();
     return onRealtime((event) => {
       if (event === "inbox-new") {
@@ -84,7 +91,7 @@ export default function InboxBell() {
         if (open) loadList();
       }
     });
-  }, [loadCount, loadList, open]);
+  }, [loadCount, loadList, open, authHydrated, authUser]);
 
   useEffect(() => {
     if (open) loadList();

@@ -26,6 +26,22 @@ export const isMailConfigured = () => Boolean(process.env.BREVO_API_KEY || proce
 const FROM_NAME = () => process.env.BREVO_SENDER_NAME || 'MealMate';
 const REPLY_TO = () => process.env.MAIL_REPLY_TO || process.env.BREVO_SENDER_EMAIL || '';
 
+// Brevo API key may be stored as base64-encoded JSON {"api_key":"..."}; decode it
+// so a mis-encoded value still works instead of producing HTTP 401s.
+const resolveBrevoApiKey = () => {
+    const raw = process.env.BREVO_API_KEY || '';
+    if (!raw) return '';
+    // Already a raw key (Brevo keys start with xkeysib-)
+    if (/^xkeysib-/.test(raw)) return raw;
+    // Try base64 → JSON { api_key }
+    try {
+        const decoded = Buffer.from(raw, 'base64').toString('utf8');
+        const parsed = JSON.parse(decoded);
+        if (parsed.api_key) return parsed.api_key;
+    } catch { /* fall through — return raw as-is */ }
+    return raw;
+};
+
 /**
  * Send one transactional email.
  * `html` should come from emailTemplates.js; pass the matching `text` too so
@@ -33,14 +49,15 @@ const REPLY_TO = () => process.env.MAIL_REPLY_TO || process.env.BREVO_SENDER_EMA
  */
 export const sendMail = async ({ to, subject, html, text }) => {
     const plain = text || String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-    if (process.env.BREVO_API_KEY) {
+    const apiKey = resolveBrevoApiKey();
+    if (apiKey) {
         const email = process.env.BREVO_SENDER_EMAIL;
         if (!email || !/^[^\s<>@]+@[^\s<>@]+$/.test(email)) {
             throw new Error('Set BREVO_SENDER_EMAIL to the verified sender address.');
         }
         const response = await fetch('https://api.brevo.com/v3/smtp/email', {
             method: 'POST',
-            headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
+            headers: { 'api-key': apiKey, 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 sender: { email, name: FROM_NAME() },
                 to: [{ email: to }],
@@ -51,7 +68,18 @@ export const sendMail = async ({ to, subject, html, text }) => {
             }),
             signal: AbortSignal.timeout(10000),
         });
-        if (!response.ok) throw new Error(`Brevo rejected the email (HTTP ${response.status})`);
+        if (!response.ok) {
+            let bodyText = '';
+            try { bodyText = await response.text(); } catch { bodyText = '<unreadable>'; }
+            console.error('[mailer] Brevo rejected email:', {
+                status: response.status,
+                statusText: response.statusText,
+                body: bodyText,
+                sender: email,
+                to,
+            });
+            throw new Error(`Brevo rejected the email (HTTP ${response.status}): ${bodyText}`);
+        }
         return true;
     }
     if (!process.env.SMTP_HOST) {

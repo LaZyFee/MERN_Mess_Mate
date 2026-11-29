@@ -29,7 +29,7 @@ export default function AuthHydrator({ initialUser }) {
 
     let active = true;
     authApi
-      .getProfile()
+      .getProfile({ silent: true })
       .then((result) => {
         if (!active) return;
         const user = result?.user || result || null;

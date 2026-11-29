@@ -35,7 +35,7 @@ const Spinner = () => (
  * @param {string|React.ElementType} [props.as='button'] - Custom element type
  */
 const Button = ({
- variant = "",
+ variant = "primary",
  size = "md",
  isFullWidth = false,
  isRound = false,
@@ -132,29 +132,35 @@ const Button = ({
 
  const normalizedDisabled = isDisabled || disabled;
 
- const getDefaultIcon = (position) => {
+// Bangla–English keyword map for auto-detecting button icons from translated
+// labels. A button like <Button>সংরক্ষণ করুন</Button> gets a save icon without
+// the caller needing to pass leftIcon explicitly.
+const BTN_ICON_KEYWORDS = {
+ back: ["back", "previous", "পূর্বে", "ফিরে", "পূর্ববর্তী", "অগত"],
+ save: ["save", "update", "publish", "সংরক্ষণ", "সেভ", "আপডেট", "প্রকাশ"],
+ search: ["search", "অনুসন্ধান", "খুঁজুন", "সার্চ", "খোঁজা"],
+ submit: ["submit", "confirm", "apply", "জমা দিন", "নিশ্চিত করুন", "প্রয়োগ"],
+ next: ["next", "continue", "পরের", "অগ্রসর", "চালু রাখুন", "জারি রাখুন", "অগ্রে"],
+};
+
+const hasKeyword = (label, keys) => keys.some((k) => label.includes(k));
+
+const getDefaultIcon = (position) => {
   if (leftIcon || rightIcon || typeof children !== "string") return null;
 
   const label = children.trim().toLowerCase();
   if (position === "left") {
-   if (label === "back" || label === "previous")
+   if (hasKeyword(label, BTN_ICON_KEYWORDS.back))
     return <FiArrowLeft size={16} />;
-   if (
-    label.includes("save") ||
-    label.includes("update") ||
-    label.includes("publish")
-   )
+   if (hasKeyword(label, BTN_ICON_KEYWORDS.save))
     return <FiSave size={16} />;
-   if (label.includes("search")) return <FiSearch size={16} />;
-   if (
-    label.includes("submit") ||
-    label.includes("confirm") ||
-    label.includes("apply")
-   )
+   if (hasKeyword(label, BTN_ICON_KEYWORDS.search))
+    return <FiSearch size={16} />;
+   if (hasKeyword(label, BTN_ICON_KEYWORDS.submit))
     return <FiCheck size={16} />;
   }
 
-  if (position === "right" && (label === "next" || label === "continue")) {
+  if (position === "right" && hasKeyword(label, BTN_ICON_KEYWORDS.next)) {
    return <FiArrowRight size={16} />;
   }
 

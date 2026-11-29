@@ -693,6 +693,15 @@ registerDictionary("en", "members", {
     "actionFamily": "Action",
     "allActions": "All actions",
     "noActivity": "No activity recorded yet.",
+    "families": {
+      "expense": "Expenses",
+      "statement": "Statements",
+      "money": "Money",
+      "reconciliation": "Reconciliation",
+      "membership": "Memberships",
+      "budget": "Budgets",
+      "group": "Group settings"
+    },
 });
 registerDictionary("bn", "members", {
     "title": "সদস্য",
@@ -710,6 +719,15 @@ registerDictionary("bn", "members", {
     "actionFamily": "কাজ",
     "allActions": "সব কাজ",
     "noActivity": "এখনো কোনো কার্যকলাপ নেই।",
+    "families": {
+      "expense": "খরচ",
+      "statement": "স্টেটমেন্ট",
+      "money": "টাকা",
+      "reconciliation": "মিলকরণ",
+      "membership": "সদস্যপদ",
+      "budget": "বাজেট",
+      "group": "গ্রুপ সেটিংস"
+    },
 });
 
 // ---------------- Status labels (shared StatusBadge) ----------------

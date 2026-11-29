@@ -18,8 +18,20 @@ export function middleware(request) {
   // The refresh cookie is named `refreshToken` (backend utils/tokens.js), NOT
   // `mm_rt`; checking `mm_rt` made this gate mis-read a valid session as absent.
   // Both are HttpOnly, so the middleware can only see their presence, never a value.
-  const hasSession =
-    request.cookies.has("mm_at") || request.cookies.has("refreshToken");
+  //
+  // Only `mm_at` (Path=/) is presented on page navigations. `refreshToken` is
+  // scoped to Path=/api, so the browser never sends it to a page URL — testing
+  // for it here is harmless but can never be true. More importantly: the access
+  // cookie OUTLIVES the JWT inside it, so its presence is not proof of a valid
+  // session. Treating presence as "signed in" bounced anonymous visitors from
+  // `/` → `/dashboard` → 401 profile fetch → `/login` (a 3-request loop per
+  // visit) and flipped the public header into its signed-in state.
+  // The cookie's value is `iat.exp.signature`; if `exp` has passed we can prove
+  // the session needs a fresh login, so skip the dashboard bounce.
+  const accessToken = request.cookies.get("mm_at")?.value || "";
+  const accessExp = Number(accessToken.split(".")[1]) || 0;
+  const accessLooksValid = !accessExp || accessExp * 1000 > Date.now();
+  const hasSession = accessLooksValid && request.cookies.has("mm_at");
 
   const isProtected = PROTECTED_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(p + "/"),

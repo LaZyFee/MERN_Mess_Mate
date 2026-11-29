@@ -130,6 +130,10 @@ class APIClient {
       body = null,
       headers = {},
       isFormData = false,
+      // Treat an unrecoverable 401 as "no session" instead of a failure: no
+      // redirect, no console error. Used by probes that ask "is anyone signed
+      // in?" (Topbar / AccountMenu / AuthHydrator), where a 401 is the answer.
+      silent = false,
     } = options;
 
     const config = {
@@ -185,12 +189,8 @@ class APIClient {
         const refreshed = await this._refreshToken();
         if (refreshed) return this.request(endpoint, options);
 
-        tokenStore.clear();
         const message =
           data?.message || "Your session has expired. Please log in again.";
-        dispatchTokenExpiredEvent(message);
-        failAndLogout();
-
         const error = {
           status: response.status,
           code: "TOKEN_EXPIRED",
@@ -198,6 +198,18 @@ class APIClient {
           data,
           expired: true,
         };
+
+        if (silent) {
+          // Nothing to rotate → genuinely signed out. Leave cookies alone (any
+          // stale mm_at is scrubbed server-side by the protected layout) and
+          // let the caller render its logged-out state.
+          throw error;
+        }
+
+        tokenStore.clear();
+        dispatchTokenExpiredEvent(message);
+        failAndLogout();
+
         console.error(`❌ API Error [${response.status}]:`, error);
         throw error;
       }
@@ -289,6 +301,12 @@ class APIClient {
         // Success = new HttpOnly cookies were set by the backend via the BFF.
         if (response.ok) return true;
 
+        if (response.status !== 401 && response.status !== 400 && response.status !== 403) {
+          // Network blip / 5xx — keep the local state so a later call can retry
+          // the rotation instead of forcing a spurious logout.
+          return false;
+        }
+
         tokenStore.clear();
         return false;
       } catch {
@@ -324,6 +342,16 @@ class APIClient {
 }
 
 const apiClient = new APIClient();
+
+/**
+ * Ask the BFF to rotate the access token now (single-flight, cookie-only).
+ * Returns true when new HttpOnly cookies were set. Server Actions mint a fresh
+ * `mm_at` before proxying, so an expired page/render never has to surface.
+ */
+export function refreshSession() {
+  return apiClient._refreshToken();
+}
+
 export default apiClient;
 
 /** Random idempotency key for financial mutations (re-exported by lib/utils/format.js) */

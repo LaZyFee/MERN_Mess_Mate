@@ -6,11 +6,28 @@ import { JobLock, JobRun } from '../models/JobRun.js';
 
 const DEFAULT_TTL_MS = 10 * 60 * 1000;
 
+// The uniqueness of JobLock.name is what makes claimLock atomic: two concurrent
+// upserts collide on the unique index and the loser gets E11000. Mongoose builds
+// indexes in the background after connect, so the very first claim could run
+// before `name_1` exists — both callers would then insert their own row and the
+// job would run twice. Await the index once, then cache the promise.
+let indexReady = null;
+const ensureLockIndex = () => {
+    if (!indexReady) {
+        indexReady = JobLock.init().catch((err) => {
+            indexReady = null; // allow a retry on the next claim
+            throw err;
+        });
+    }
+    return indexReady;
+};
+
 /**
  * Claim the job lock. Returns true if this caller owns it now.
  * A duplicate-key error means someone else inserted first -> not ours.
  */
 export const claimLock = async (name, owner, lockedUntil) => {
+    await ensureLockIndex();
     try {
         const doc = await JobLock.findOneAndUpdate(
             { name, $or: [{ lockedUntil: null }, { lockedUntil: { $lt: new Date() } }] },

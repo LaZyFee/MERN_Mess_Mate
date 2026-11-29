@@ -87,45 +87,6 @@ export default function HomeClient() {
     <div className="min-h-[100dvh] overflow-x-clip bg-(--bg) text-(--tp)">
       <Topbar />
 
-      <PageHeader
-        as="div"
-        className="mb-5 sm:mb-6"
-        eyebrow={t("shell.builtFor")}
-        title={t("shell.groups")}
-        description={t("home.dashboardIntro")}
-        actions={
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              leftIcon={<LuRefreshCw size={15} />}
-              onClick={() => router.refresh()}
-              className="w-full sm:w-fit"
-            >
-              {t("shell.refresh")}
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={<LuPlus size={15} />}
-              onClick={() => router.push("/groups/create")}
-              className="w-full sm:w-fit"
-            >
-              {t("grp.create")}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              leftIcon={<LuLogIn size={15} />}
-              onClick={() => router.push("/join")}
-              className="w-full sm:w-fit"
-            >
-              {t("grp.join")}
-            </Button>
-          </>
-        }
-      />
-
       <main>
       <section className="bg-(--bgs)">
         <div className={`${SECTION_X} max-w-6xl py-10 sm:py-16`}>

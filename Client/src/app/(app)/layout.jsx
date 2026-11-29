@@ -14,7 +14,17 @@ export default async function AppLayout({ children }) {
   // the client-side API layer can silently rotate the token (browserApi
   // _refreshToken) on the first request instead of forcing a login.
   const hasRefreshToken = cookieStore.has("refreshToken");
-  if (!user && !hasRefreshToken) redirect("/login");
+  if (!user && !hasRefreshToken) {
+    // mm_at outlives the JWT inside it (both 1 h, but see middleware.js): drop
+    // the dead value here, otherwise middleware sees it on the next navigation
+    // and bounces `/` → `/dashboard` → `/login` for an anonymous visitor.
+    try {
+      cookieStore.delete("mm_at");
+    } catch {
+      // Server Component render is read-only in some contexts — harmless.
+    }
+    redirect("/login");
+  }
 
   return (
     <ToastProvider>

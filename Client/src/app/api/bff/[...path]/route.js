@@ -19,11 +19,11 @@ const ALLOWED_PREFIXES = [
   "reconciliation",
   "disputes",
   "notifications",
+  "inbox",
   "attachments",
   "assets",
   "stats",
   "summary",
-  "inbox",
   "support",
   "routines",
   "shopping-list",
@@ -59,11 +59,36 @@ function filterRequestHeaders(headers) {
         "accept",
       ].includes(key.toLowerCase())
     ) {
-      out.set(key, value);
+      out.set(key, key.toLowerCase() === "cookie" ? stripExpiredAccessToken(value) : value);
     }
   }
   out.set("X-Client", "web");
   return out;
+}
+
+/**
+ * The `mm_at` cookie outlives the access JWT it carries. Forwarding a dead one
+ * makes every call answer 401 until the browser drops it — and `refreshToken`
+ * (Path=/api) is still sent, so the browser API's silent rotation can take over
+ * instead. Drop only the access token; everything else rides along untouched.
+ * `mm_at` = `iat.exp.signature`, so the expiry is the middle segment.
+ */
+function stripExpiredAccessToken(cookieHeader) {
+  if (!cookieHeader) return cookieHeader;
+  const parts = cookieHeader.split(";");
+  let changed = false;
+  const kept = parts.filter((part) => {
+    const cookie = part.trim();
+    if (!cookie.startsWith("mm_at=")) return true;
+    const value = decodeURIComponent(cookie.slice("mm_at=".length));
+    const exp = Number(value.split(".")[1]) || 0;
+    if (exp && exp * 1000 <= Date.now()) {
+      changed = true;
+      return false;
+    }
+    return true;
+  });
+  return changed ? kept.join(";") : cookieHeader;
 }
 
 // Optional defense-in-depth for the hidden admin plane: the backend only checks

@@ -4,8 +4,8 @@
     "description": "MealMate Backend Server",
     "main": "index.js",
     "scripts": {
-        "test": "node --test --test-concurrency 1 tests/",
-        "test:integration": "node --test --test-concurrency 1 tests/integration/*.test.js",
+        "test": "node --test --test-concurrency 1 \"tests/*.test.js\"",
+        "test:integration": "node --test --test-concurrency 1 \"tests/integration/*.test.js\"",
         "start": "node index.js",
         "dev": "nodemon index.js"
     },

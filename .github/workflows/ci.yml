@@ -25,11 +25,17 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       # 1) Syntax check every JS file (catches the "module cannot parse" class of
-      #    bug that pure rule tests never touch).
+      #    bug that pure rule tests never touch). Guard the empty case: `xargs`
+      #    succeeds when it receives nothing, which would turn a broken file glob
+      #    into a silent green check.
       - name: node --check (all files)
         run: |
-          find . -path ./node_modules -prune -o -name '*.js' -print0 \
-            | xargs -0 -n1 node --check
+          mapfile -d '' files < <(find . -path ./node_modules -prune -o -name '*.js' -print0)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::no .js files found to syntax-check"; exit 1
+          fi
+          echo "checking ${#files[@]} files"
+          printf '%s\0' "${files[@]}" | xargs -0 -n1 node --check
 
       # 2) Module-import smoke: every route/controller/service/model must load.
       - name: Module import smoke
@@ -41,9 +47,18 @@ jobs:
           node scripts/auditRoutes.mjs
           node scripts/auditRoutes.mjs --write-table --check
 
-      # 4) Unit suite.
+      # 4) Unit suite. Runs only tests/*.test.js (see Server/package.json);
+      #    tests/integration/* is covered by the next step.
+      #    Same env as the integration step: many suite files import app.js,
+      #    which refuses to boot without the auth secrets.
       - name: Unit tests
         run: npm test
+        env:
+          NODE_ENV: test
+          JWT_SECRET: ci-test-secret
+          JWT_REFRESH_SECRET: ci-test-refresh-secret
+          SESSION_SECRET: ci-test-session-secret
+          ENABLE_SCHEDULER: "false"
 
       # 5) Integration suite (mongodb-memory-server starts its own replica set
       #    when the code needs transactions; no external Mongo required).
@@ -52,4 +67,6 @@ jobs:
         env:
           NODE_ENV: test
           JWT_SECRET: ci-test-secret
+          JWT_REFRESH_SECRET: ci-test-refresh-secret
+          SESSION_SECRET: ci-test-session-secret
           ENABLE_SCHEDULER: "false"

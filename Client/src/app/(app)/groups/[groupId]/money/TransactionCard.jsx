@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * One ledger transaction.
- * Mobile-first: icon + title + amount on the first line, meta chips below,
- * treasury actions as thumb-sized buttons.
+ * One ledger transaction, shown as a ledger entry:
+ *   kind + parties on the left, signed amount on the right,
+ *   method / reference / evidence beneath, treasurer actions at the foot.
+ * Inflows get a green rail; everything else stays neutral.
  */
 import { useState } from "react";
 import {
@@ -11,13 +12,13 @@ import {
   LuArrowLeftRight,
   LuArrowUpRight,
   LuBanknote,
+  LuCheck,
+  LuExternalLink,
   LuHandCoins,
   LuPercent,
   LuRotateCcw,
   LuStore,
-  LuCheck,
   LuX,
-  LuExternalLink,
 } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import Modal from "@/components/modals/Modal";
@@ -46,10 +47,7 @@ const RULES = {
   reverse: { titleKey: "money.reverseTitle", verbKey: "money.reverseVerb", reason: true, danger: true },
 };
 
-function memberLabel(member, fallback) {
-  if (!member) return null;
-  return member.displayName || member.username || fallback;
-}
+const memberLabel = (member, fallback) => (member ? member.displayName || member.username || fallback : null);
 
 function ReasonModal({ action, saving, onClose, onConfirm }) {
   const t = useT();
@@ -127,46 +125,48 @@ export default function TransactionCard({ groupId, tx, canTreasurer, onChanged }
     return run(() => moneyApi.reverse(groupId, tx._id, reason));
   };
 
+  const parties = [from, to || tx.supplierName].filter(Boolean).join(" → ");
+
   return (
-    <article className="min-w-0 overflow-hidden rounded-2xl border border-(--bd) bg-(--bgs) p-3">
-      <div className="flex min-w-0 items-start gap-2.5">
-        <span
-          className={`grid size-9 shrink-0 place-items-center rounded-full ${inflow ? "bg-(--success-bg) text-(--success)" : "bg-(--pale) text-(--p)"
-            }`}
-        >
-          <Icon size={16} />
-        </span>
+    <article
+      className={`min-w-0 overflow-hidden rounded-2xl border border-(--bd) border-l-4 bg-(--bgs) ${inflow ? "border-l-(--success)" : "border-l-(--bd3)"
+        }`}
+    >
+      <div className="flex min-w-0 items-start gap-3 px-3.5 py-3">
+        <Icon size={18} className={`mt-0.5 shrink-0 ${inflow ? "text-(--success)" : "text-(--ts)"}`} aria-hidden="true" />
 
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-bold text-(--tp)">{t(`money.kind.${tx.kind}`)}</p>
             <StatusBadge type="money" status={tx.status} />
-            <span className="truncate text-[11.5px] font-semibold text-(--ts)">{t(`money.kind.${tx.kind}`)}</span>
           </div>
-          <p className="mt-1 truncate text-[12.5px] text-(--tm)">
-            {from ? `${from} → ` : ""}
-            {to || tx.supplierName || ""}
-            {tx.paidAt ? ` · ${formatDay(String(tx.paidAt).slice(0, 10), lang)}` : ""}
-          </p>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-(--tm)">
-            <span className="inline-flex items-center gap-1 rounded-full bg-(--bgm) px-2 py-0.5 font-semibold">
-              <LuBanknote size={10} /> {t(`money.method.${tx.method}`)}
+          {(parties || tx.paidAt) && (
+            <p className="mt-0.5 truncate text-xs text-(--tm)">
+              {parties}
+              {parties && tx.paidAt ? " · " : ""}
+              {tx.paidAt ? formatDay(String(tx.paidAt).slice(0, 10), lang) : ""}
+            </p>
+          )}
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-(--tm)">
+            <span className="inline-flex items-center gap-1">
+              <LuBanknote size={12} aria-hidden="true" /> {t(`money.method.${tx.method}`)}
             </span>
-            {tx.reference && <span className="max-w-[46%] truncate">#{tx.reference}</span>}
+            {tx.reference && <span className="max-w-[12rem] truncate font-mono">#{tx.reference}</span>}
             {tx.evidenceUrl && (
               <a
                 href={tx.evidenceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-0.5 font-semibold text-(--p) no-underline"
+                className="inline-flex min-h-6 items-center gap-1 font-semibold text-(--p) no-underline hover:underline"
               >
-                {t("money.evidence")} <LuExternalLink size={10} />
+                {t("money.evidence")} <LuExternalLink size={11} aria-hidden="true" />
               </a>
             )}
           </div>
         </div>
 
         <p
-          className={`shrink-0 text-right text-[15px] font-extrabold tabular-nums ${inflow ? "text-(--success)" : "text-(--tp)"
+          className={`shrink-0 text-right text-base font-extrabold tabular-nums ${inflow ? "text-(--success)" : "text-(--tp)"
             }`}
         >
           {inflow ? "+" : ""}
@@ -175,34 +175,20 @@ export default function TransactionCard({ groupId, tx, canTreasurer, onChanged }
       </div>
 
       {canTreasurer && ["submitted", "confirmed"].includes(tx.status) && (
-        <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-(--bd) pt-2.5">
-          {tx.status === "submitted" && (
+        <div className="grid grid-cols-2 gap-2 border-t border-(--bd) bg-(--bgl)/30 px-3.5 py-2.5">
+          {tx.status === "submitted" ? (
             <>
-              <Button
-                size="sm"
-                className="rounded-lg"
-                leftIcon={<LuCheck size={13} />}
-                isDisabled={busy}
-                onClick={() => setAction("confirm")}
-              >
+              <Button size="sm" className="rounded-xl" leftIcon={<LuCheck size={13} />} isDisabled={busy} onClick={() => setAction("confirm")}>
                 {t("money.confirmVerb")}
               </Button>
-              <Button
-                size="sm"
-                className="rounded-lg"
-                variant="danger"
-                leftIcon={<LuX size={13} />}
-                isDisabled={busy}
-                onClick={() => setAction("reject")}
-              >
+              <Button size="sm" className="rounded-xl" variant="danger" leftIcon={<LuX size={13} />} isDisabled={busy} onClick={() => setAction("reject")}>
                 {t("money.rejectVerb")}
               </Button>
             </>
-          )}
-          {tx.status === "confirmed" && (
+          ) : (
             <Button
               size="sm"
-              className="col-span-2 rounded-lg"
+              className="col-span-2 rounded-xl"
               variant="outline"
               leftIcon={<LuRotateCcw size={13} />}
               isDisabled={busy}
@@ -214,9 +200,7 @@ export default function TransactionCard({ groupId, tx, canTreasurer, onChanged }
         </div>
       )}
 
-      {action && (
-        <ReasonModal action={action} saving={busy} onClose={() => setAction(null)} onConfirm={confirmAction} />
-      )}
+      {action && <ReasonModal action={action} saving={busy} onClose={() => setAction(null)} onConfirm={confirmAction} />}
     </article>
   );
 }

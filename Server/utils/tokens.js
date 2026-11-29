@@ -151,6 +151,11 @@ export const setAccessTokenCookie = (res, token) => {
         'mm_at=' + encodeURIComponent(token),
         'HttpOnly',
         'Path=/',
+        // This cookie carries the access JWT, but the browser's own TTL is only a
+        // reminder — it can outlive the JWT (clock skew / expiry not honoured on
+        // an open tab). Client middleware and the protected layout therefore
+        // inspect the `exp` claim instead of trusting presence, and the BFF
+        // strips a dead mm_at from the backend request (see app/api/bff).
         `Max-Age=${maxAge}`,
         `SameSite=${sameSite}`,
     ];

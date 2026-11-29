@@ -1,17 +1,20 @@
 "use client";
 
 /**
- * One finalized statement: headline numbers, version chips, member rows.
- * Mobile: summary tiles 2-up + collapsible member cards; desktop: full table.
+ * One finalized statement (redesigned).
+ *  - Totals read as a ledger: total meals, meal expenses, other expenses, then
+ *    the meal rate as the emphasized result line.
+ *  - Members: mobile = expandable ledger cards, md+ = compact table.
+ *  - Version chips and policy snapshot are unchanged in behaviour.
  */
 import { useState } from "react";
-import { LuChevronDown, LuReceiptText, LuUsers, LuCalendarDays, LuPercent, LuWallet } from "react-icons/lu";
+import { LuCalendarDays, LuChevronDown, LuReceiptText } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { formatDay } from "@/lib/utils/format";
 import { useT } from "@/lib/i18n/LangProvider";
 import { useMoney } from "@/lib/hooks/useMoney";
-import { EmptyState } from "../GroupUI";
+import { EmptyState, LedgerRow, SectionCard } from "../GroupUI";
 import ExplainBillDrawer from "./ExplainBillDrawer";
 import WappComposer from "./WappComposer";
 
@@ -26,6 +29,9 @@ const COLUMNS = [
   { key: "closingCredit", labelKey: "stmt.colClosing", money: true },
 ];
 
+const CLOSING_CLASS = { settled: "text-(--success)", owes: "text-(--danger)" };
+const CLOSING_RAIL = { settled: "border-l-(--bd3)", owes: "border-l-(--danger)", receives: "border-l-(--success)" };
+
 function cellValue(item, column, fmt, n) {
   const value = item[column.key];
   if (column.key === "mealUnits") return n(Number(value || 0));
@@ -33,29 +39,16 @@ function cellValue(item, column, fmt, n) {
   return value ?? "—";
 }
 
-function closingTone(item) {
-  if (item.status === "settled") return "text-(--success)";
-  if (item.status === "owes") return "text-(--danger)";
-  return "text-(--p)";
-}
-
-function SummaryTile({ icon: Icon, label, value, accent = false }) {
-  return (
-    <div
-      className={`min-w-0 rounded-2xl p-2.5 ${accent ? "bg-(--pale) ring-1 ring-(--p)/25" : "bg-(--bgm)"
-        }`}
-    >
-      <p className={`flex items-center gap-1 truncate text-[10px] font-bold uppercase tracking-wide ${accent ? "text-(--p)" : "text-(--tm)"}`}>
-        <Icon size={11} /> {label}
-      </p>
-      <p className={`mt-1 truncate text-[15px] font-extrabold tabular-nums ${accent ? "text-(--p)" : "text-(--tp)"}`}>
-        {value}
-      </p>
-    </div>
-  );
-}
-
-export default function StatementDetail({ statement, versions = [], activeVersionId, onSelectVersion, groupId, groupName, myRole = "member", shareRows = null }) {
+export default function StatementDetail({
+  statement,
+  versions = [],
+  activeVersionId,
+  onSelectVersion,
+  groupId,
+  groupName,
+  myRole = "member",
+  shareRows = null,
+}) {
   const t = useT();
   const { lang, fmt, n } = useMoney();
   const [explain, setExplain] = useState(null);
@@ -72,22 +65,29 @@ export default function StatementDetail({ statement, versions = [], activeVersio
   const currentVersionId = activeVersionId || statement._id;
 
   return (
-    <div className="min-w-0 space-y-3">
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <SummaryTile icon={LuUsers} label={t("stmt.totalMeals")} value={n(Number(statement.totalMeals || 0))} />
-        <SummaryTile icon={LuReceiptText} label={t("stmt.mealExpenses")} value={fmt(statement.mealExpenses)} />
-        <SummaryTile icon={LuWallet} label={t("stmt.otherExpenses")} value={fmt(statement.otherExpenses)} />
-        <SummaryTile
-          icon={LuPercent}
+    <div className="min-w-0 space-y-4">
+      <SectionCard
+        icon={LuReceiptText}
+        title={t("stmt.tabStatements")}
+        subtitle={t("stmt.finalizedOn", {
+          date: statement.finalizedAt ? formatDay(String(statement.finalizedAt).slice(0, 10), lang) : "—",
+          v: n(statement.version),
+        })}
+      >
+        <LedgerRow label={t("stmt.totalMeals")} value={n(Number(statement.totalMeals || 0))} />
+        <LedgerRow label={t("stmt.mealExpenses")} value={fmt(statement.mealExpenses)} />
+        <LedgerRow label={t("stmt.otherExpenses")} value={fmt(statement.otherExpenses)} />
+        <LedgerRow
           label={t("stmt.mealRate")}
           value={statement.mealRate != null ? fmt(statement.mealRate) : "—"}
-          accent
+          emphasis
+          className="mt-1 border-t border-(--bd) pt-2.5"
         />
-      </div>
+      </SectionCard>
 
       {versions.length > 1 && (
         <div className="min-w-0">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-(--tm)">{t("stmt.versions")}</p>
+          <p className="mb-1.5 text-xs font-semibold text-(--tm)">{t("stmt.versions")}</p>
           <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {versions.map((version) => {
               const active = String(version._id) === String(currentVersionId);
@@ -97,11 +97,11 @@ export default function StatementDetail({ statement, versions = [], activeVersio
                   type="button"
                   onClick={() => onSelectVersion?.(version)}
                   aria-pressed={active}
-                  className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-left transition-colors ${active ? "border-(--p) bg-(--p) text-(--bgs)" : "border-(--bd) bg-(--bgs) text-(--ts)"
+                  className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--p)/50 ${active ? "border-(--p) bg-(--pale) text-(--p)" : "border-(--bd) bg-(--bgs) text-(--ts)"
                     }`}
                 >
-                  <span className="text-xs font-bold">v{n(version.version)}</span>
-                  <span className={`text-[10px] ${active ? "opacity-80" : "text-(--tm)"}`}>
+                  <span className="text-sm font-bold">v{n(version.version)}</span>
+                  <span className="text-xs opacity-80">
                     {version.state === "superseded" ? t("stmt.superseded") : t("stmt.current")}
                   </span>
                 </button>
@@ -111,46 +111,48 @@ export default function StatementDetail({ statement, versions = [], activeVersio
         </div>
       )}
 
-      {/* ── Mobile member cards ─────────────────────────────── */}
+      {/* Mobile: expandable ledger cards */}
       <div className="space-y-2 md:hidden">
         {items.length === 0 ? (
-          <p className="rounded-2xl bg-(--bgm) px-3 py-3 text-xs text-(--tm)">{t("overview.noCharges")}</p>
+          <p className="rounded-2xl bg-(--bgm) px-3 py-3 text-sm text-(--tm)">{t("overview.noCharges")}</p>
         ) : (
           items.map((item) => (
-            <details key={item.membershipId} className="overflow-hidden rounded-2xl border border-(--bd) bg-(--bgs)">
-              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2 px-3">
+            <details
+              key={item.membershipId}
+              className={`group overflow-hidden rounded-2xl border border-(--bd) border-l-4 bg-(--bgs) ${CLOSING_RAIL[item.status] || CLOSING_RAIL.settled
+                }`}
+            >
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2 px-3.5">
                 <span className="min-w-0">
-                  <span className="block truncate text-[13.5px] font-bold text-(--tp)">{item.displayName}</span>
-                  <span className="mt-0.5 block truncate text-[11px] text-(--tm)">
+                  <span className="block truncate text-sm font-bold text-(--tp)">{item.displayName}</span>
+                  <span className="mt-0.5 block text-xs text-(--tm)">
                     {t("stmt.colMeals")}: {cellValue(item, COLUMNS[0], fmt, n)}
                   </span>
                 </span>
-                <span className="flex shrink-0 items-center gap-1.5">
-                  <span className={`text-sm font-extrabold tabular-nums ${closingTone(item)}`}>
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className={`text-base font-extrabold tabular-nums ${CLOSING_CLASS[item.status] || "text-(--p)"}`}>
                     {fmt(item.closingCredit)}
                   </span>
-                  <LuChevronDown size={14} className="text-(--tm)" />
+                  <LuChevronDown size={15} className="text-(--tm) transition-transform group-open:rotate-180" aria-hidden="true" />
                 </span>
               </summary>
-              <div className="space-y-1 border-t border-(--bd) px-3 py-2.5">
-                {COLUMNS.map((column) => (
-                  <div key={column.key} className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-(--tm)">{t(column.labelKey)}</span>
-                    <span className="font-semibold tabular-nums text-(--ts)">
-                      {cellValue(item, column, fmt, n)}
-                    </span>
-                  </div>
+              <div className="border-t border-(--bd) px-3.5 py-2.5">
+                {COLUMNS.slice(0, 5).map((column) => (
+                  <LedgerRow key={column.key} label={t(column.labelKey)} value={cellValue(item, column, fmt, n)} />
                 ))}
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <span className="text-xs text-(--tm)">{t("stmt.status")}</span>
-                  <StatusBadge type="statement_item" status={item.status} />
-                </div>
+                <LedgerRow
+                  label={t("stmt.colClosing")}
+                  value={fmt(item.closingCredit)}
+                  emphasis
+                  trailing={<StatusBadge type="statement_item" status={item.status} />}
+                  className="mt-1 border-t border-(--bd) pt-2"
+                />
                 <Button
-                  size="sm"
+                  size="md"
                   variant="outline"
-                  className="mt-1.5 rounded-xl"
+                  className="mt-2 rounded-xl"
                   isFullWidth
-                  leftIcon={<LuReceiptText size={13} />}
+                  leftIcon={<LuReceiptText size={14} />}
                   onClick={() => setExplain(item)}
                 >
                   {t("stmt.explainMyBill")}
@@ -161,41 +163,47 @@ export default function StatementDetail({ statement, versions = [], activeVersio
         )}
       </div>
 
-      {/* ── Desktop table ───────────────────────────────────── */}
+      {/* Desktop: compact table */}
       <div className="hidden overflow-x-auto rounded-2xl border border-(--bd) bg-(--bgs) md:block">
         <table className="w-full min-w-[720px] text-sm">
           <thead>
-            <tr className="border-b border-(--bd) bg-(--bgm) text-left text-[10.5px] uppercase tracking-wide text-(--tm)">
-              <th className="sticky left-0 z-10 bg-(--bgm) px-3 py-2">{t("stmt.member")}</th>
+            <tr className="border-b border-(--bd) bg-(--bgm) text-left text-xs text-(--tm)">
+              <th scope="col" className="sticky left-0 z-10 bg-(--bgm) px-3 py-2.5 font-semibold">
+                {t("stmt.member")}
+              </th>
               {COLUMNS.map((column) => (
-                <th key={column.key} className="px-3 py-2 text-right">
+                <th key={column.key} scope="col" className="px-3 py-2.5 text-right font-semibold">
                   {t(column.labelKey)}
                 </th>
               ))}
-              <th className="px-3 py-2 text-right">{t("stmt.status")}</th>
-              <th className="px-3 py-2 text-right">{t("stmt.bill")}</th>
+              <th scope="col" className="px-3 py-2.5 text-right font-semibold">{t("stmt.status")}</th>
+              <th scope="col" className="px-3 py-2.5 text-right font-semibold">
+                <span className="sr-only">{t("stmt.bill")}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {items.map((item) => (
-              <tr key={item.membershipId} className="border-b border-(--bd) last:border-0">
-                <td className="sticky left-0 z-10 truncate bg-(--bgs) px-3 py-2 font-semibold text-(--tp)">
+              <tr key={item.membershipId} className="border-b border-(--bd) last:border-0 hover:bg-(--bg)">
+                <th scope="row" className="sticky left-0 z-10 truncate bg-(--bgs) px-3 py-2.5 text-left font-semibold text-(--tp)">
                   {item.displayName}
-                </td>
+                </th>
                 {COLUMNS.map((column) => (
                   <td
                     key={column.key}
-                    className={`px-3 py-2 text-right tabular-nums ${column.key === "closingCredit" ? closingTone(item) : "text-(--ts)"
+                    className={`px-3 py-2.5 text-right tabular-nums ${column.key === "closingCredit"
+                        ? `font-bold ${CLOSING_CLASS[item.status] || "text-(--p)"}`
+                        : "text-(--ts)"
                       }`}
                   >
                     {cellValue(item, column, fmt, n)}
                   </td>
                 ))}
-                <td className="px-3 py-2 text-right">
+                <td className="px-3 py-2.5 text-right">
                   <StatusBadge type="statement_item" status={item.status} />
                 </td>
-                <td className="px-3 py-2 text-right">
-                  <Button size="sm" variant="ghost" leftIcon={<LuReceiptText size={12} />} onClick={() => setExplain(item)}>
+                <td className="px-3 py-2.5 text-right">
+                  <Button size="sm" variant="ghost" leftIcon={<LuReceiptText size={13} />} onClick={() => setExplain(item)}>
                     {t("stmt.explain")}
                   </Button>
                 </td>
@@ -206,18 +214,19 @@ export default function StatementDetail({ statement, versions = [], activeVersio
       </div>
 
       {statement.policySnapshot && (
-        <details className="rounded-2xl border border-(--bd) bg-(--bgm) p-3">
-          <summary className="flex cursor-pointer items-center gap-1 text-xs font-bold text-(--tm)">
-            {t("stmt.policySnapshot")} <LuChevronDown size={13} />
+        <details className="group rounded-2xl border border-(--bd) bg-(--bgs) p-3.5">
+          <summary className="flex min-h-9 cursor-pointer items-center gap-1.5 text-sm font-semibold text-(--ts)">
+            {t("stmt.policySnapshot")}
+            <LuChevronDown size={14} className="transition-transform group-open:rotate-180" aria-hidden="true" />
           </summary>
-          <pre className="mt-2 max-h-56 overflow-auto text-[11px] text-(--ts)">
+          <pre className="mt-2 max-h-56 overflow-auto rounded-xl bg-(--bg) p-3 text-xs text-(--ts)">
             {JSON.stringify(statement.policySnapshot, null, 2)}
           </pre>
         </details>
       )}
 
-      <p className="flex items-center gap-1 text-[11px] text-(--tm)">
-        <LuCalendarDays size={11} />
+      <p className="flex items-center gap-1.5 text-xs text-(--tm)">
+        <LuCalendarDays size={12} aria-hidden="true" />
         {t("stmt.finalizedOn", {
           date: statement.finalizedAt ? formatDay(String(statement.finalizedAt).slice(0, 10), lang) : "—",
           v: n(statement.version),
@@ -225,12 +234,7 @@ export default function StatementDetail({ statement, versions = [], activeVersio
       </p>
 
       {SHARE_ROLES.includes(myRole) && (
-        <WappComposer
-          groupId={groupId}
-          statement={statement}
-          groupName={groupName}
-          initialMembers={shareRows}
-        />
+        <WappComposer groupId={groupId} statement={statement} groupName={groupName} initialMembers={shareRows} />
       )}
 
       {explain && (

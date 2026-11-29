@@ -25,6 +25,7 @@ export default function AccountMenu() {
   const pathname = usePathname() || "/";
   const router = useRouter();
   const storedUser = useUser();
+  const authHydrated = useAuthStore((state) => state.hydrated);
   const clearAuth = useAuthStore((state) => state.clear);
   const [sessionUser, setSessionUser] = useState(null);
   const [open, setOpen] = useState(false);
@@ -32,15 +33,16 @@ export default function AccountMenu() {
   const user = storedUser || sessionUser;
 
   useEffect(() => {
-    if (storedUser || sessionUser || pathname === "/login" || pathname === "/register") return;
+    if (storedUser || sessionUser || authHydrated) return;
+    if (pathname === "/login" || pathname === "/register") return;
     let active = true;
-    authApi.getProfile().then((result) => {
+    authApi.getProfile({ silent: true }).then((result) => {
       if (active) setSessionUser(result?.user || result || null);
     }).catch(() => {
       if (active) setSessionUser(null);
     });
     return () => { active = false; };
-  }, [storedUser, sessionUser, pathname]);
+  }, [storedUser, sessionUser, authHydrated, pathname]);
 
   useEffect(() => {
     if (!open) return;

@@ -119,12 +119,12 @@ const Modal = ({
        )}
        {hasCloseButton && (
         <Button
-         variant="ghost"
+         variant="outline"
          size="sm"
         type="button"
          onClick={onClose}
          aria-label="Close"
-         className="text-(--tm) hover:text-(--p) dark:text-(--bgs) dark:hover:text-primary transition-colors shrink-0"
+         className=" hover:text-(--p) transition-colors shrink-0"
         >
          <LuX size={20} aria-hidden="true" />
         </Button>

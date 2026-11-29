@@ -17,7 +17,7 @@ export const authApi = {
   verifyTwoFactor: (code) => apiClient.post("/users/2fa/verify", { code }),
   disableTwoFactor: (body) => apiClient.post("/users/2fa/disable", body),
   changePassword: (body) => apiClient.post("/users/change-password", body),
-  getProfile: () => apiClient.get("/users/profile"),
+  getProfile: (options = {}) => apiClient.get("/users/profile", options),
   updateProfile: (body) => apiClient.put("/users/profile", body),
   getSessions: () => apiClient.get("/sessions/users/sessions"),
   uploadProfilePic: (file) => {

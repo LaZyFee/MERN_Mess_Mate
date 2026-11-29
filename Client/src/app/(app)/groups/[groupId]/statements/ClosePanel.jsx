@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * Month-end close: period state, checklist, draft preview, finalize.
- * Mobile-first: month stepper on one row, checklist as a compact list, actions
- * stacked full-width, finalize confirmation in a bottom sheet.
+ * Month-end close (redesigned, logic unchanged).
+ * The close is a sequence: check → review → finalize. The panel shows the
+ * period state as a three-step track, the checklist as ledger lines with
+ * ok/problem icons, and only the actions valid for the current state.
  */
 import { useCallback, useState } from "react";
 import {
@@ -15,25 +16,49 @@ import {
   LuLock,
   LuRotateCcw,
   LuTriangleAlert,
-  LuCalendarRange,
-  LuListChecks,
 } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import Input from "@/components/shared/Input";
 import Textarea from "@/components/shared/Textarea";
 import Modal from "@/components/modals/Modal";
-import { StatusBadge } from "@/components/shared/StatusBadge";
 import { useToast } from "@/components/shared/ToastProvider";
 import { periodsApi, statementsApi } from "@/lib/api/statements";
 import { formatMonth, toMonthString, addMonths } from "@/lib/utils/format";
 import { useT } from "@/lib/i18n/LangProvider";
 import { useMoney } from "@/lib/hooks/useMoney";
-import { MiniStat, SectionCard } from "../GroupUI";
+import { LedgerRow } from "../GroupUI";
 
 const CHECK_KEYS = {
   journals_balanced: "stmt.check.journalsBalanced",
   period_editable: "stmt.check.periodEditable",
 };
+
+const STEPS = ["open", "review", "finalized"];
+
+function StateTrack({ state, t }) {
+  const current = STEPS.indexOf(state);
+  return (
+    <ol className="flex items-center gap-1.5" aria-label={t("stmt.close.title")}>
+      {STEPS.map((step, index) => {
+        const done = index < current;
+        const active = index === current;
+        return (
+          <li key={step} className="flex min-w-0 flex-1 flex-col gap-1" aria-current={active ? "step" : undefined}>
+            <span
+              className={`h-1.5 rounded-full ${done || active ? "bg-(--p)" : "bg-(--bd)"} ${active ? "" : done ? "opacity-60" : ""}`}
+            />
+            <span
+              className={`flex items-center gap-1 truncate text-xs ${active ? "font-bold text-(--p)" : "text-(--tm)"}`}
+            >
+              {done && <LuCheck size={11} aria-hidden="true" />}
+              {t(`stmt.period.${step}`)}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 function FinalizeModal({ month, period, isOpen, saving, onClose, onConfirm, unresolved, t, lang, n }) {
   const [reason, setReason] = useState("");
@@ -62,23 +87,23 @@ function FinalizeModal({ month, period, isOpen, saving, onClose, onConfirm, unre
       }
     >
       {unresolved?.length > 0 && (
-        <div className="mb-3 rounded-xl border border-(--danger)/40 bg-(--danger-bg) p-3">
-          <p className="mb-1 flex items-center gap-1.5 text-xs font-bold text-(--danger)">
-            <LuTriangleAlert size={13} /> {t("stmt.unresolvedTitle")}
+        <div className="mb-3 rounded-xl border border-(--danger)/40 border-l-4 border-l-(--danger) bg-(--danger-bg) p-3">
+          <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-(--danger)">
+            <LuTriangleAlert size={14} aria-hidden="true" /> {t("stmt.unresolvedTitle")}
           </p>
-          <div className="flex flex-wrap gap-1">
+          <ul className="flex flex-wrap gap-1.5">
             {unresolved.map((row, index) => (
-              <span
+              <li
                 key={`${row.userId}-${row.date}-${row.slot}-${index}`}
-                className="rounded-full bg-(--bgs) px-2 py-0.5 text-[11px] font-semibold text-(--danger)"
+                className="rounded-full bg-(--bgs) px-2.5 py-1 text-xs font-semibold text-(--danger)"
               >
                 {row.date} · {t(`meals.slot.${row.slot}`)}
-              </span>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       )}
-      <p className="text-sm leading-relaxed text-(--tm)">
+      <p className="text-sm leading-relaxed text-(--ts)">
         {t("stmt.finalizeBody", { month: formatMonth(month, lang), revision: n(period?.revision ?? 0) })}
       </p>
       <div className="mt-3">
@@ -135,8 +160,7 @@ export default function ClosePanel({ groupId, initialPeriod, initialChecklist, i
   const runPreview = async () => {
     setBusy("preview");
     try {
-      const data = await periodsApi.preview(groupId, month);
-      setPreview(data);
+      setPreview(await periodsApi.preview(groupId, month));
     } catch (ex) {
       showToast({ status: "error", title: t("stmt.previewFailed"), description: ex?.data?.msg || ex?.message });
     } finally {
@@ -163,16 +187,11 @@ export default function ClosePanel({ groupId, initialPeriod, initialChecklist, i
   const finalize = async (reason, expectedRevision) => {
     setBusy("finalize");
     try {
-      const res = await statementsApi.finalize(groupId, month, {
-        reason: reason || undefined,
-        expectedRevision,
-      });
+      const res = await statementsApi.finalize(groupId, month, { reason: reason || undefined, expectedRevision });
       showToast({ status: "success", title: res?.msg || t("stmt.finalizedToast") });
       setFinalizeOpen(false);
       setPreview(null);
       await loadMonth(month);
-      // Hand the freshly built per-member WhatsApp texts to the statements view
-      // so the owner can start sending right away (no second round-trip).
       onFinalized?.(month, res?.statement, res?.waShares);
     } catch (ex) {
       if (ex?.status === 409) {
@@ -193,111 +212,76 @@ export default function ClosePanel({ groupId, initialPeriod, initialChecklist, i
 
   const state = period?.state || "open";
   const checks = checklist?.checks || [];
+  const failing = checks.filter((check) => !check.ok).length;
 
   return (
-    <div className="space-y-3">
-      <SectionCard icon={LuCalendarRange} title={t("stmt.close.title")} subtitle={formatMonth(month, lang)}>
+    <div className="min-w-0 space-y-3">
+      {/* Month + state */}
+      <section className="rounded-2xl border border-(--bd) bg-(--bgs) p-3.5">
         <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            isRound
-            ariaLabel={t("stmt.prev")}
-            onClick={() => changeMonth(addMonths(month, -1))}
-          >
+          <Button variant="ghost" size="sm" isRound ariaLabel={t("stmt.prev")} onClick={() => changeMonth(addMonths(month, -1))}>
             <LuChevronLeft size={17} />
           </Button>
-          <div className="min-w-0 flex-1">
-            <Input
-              size="md"
-              type="month"
-              aria-label={t("stmt.month")}
-              value={month}
-              onChange={(event) => changeMonth(event.target.value)}
-            />
+          <div className="min-w-0 flex-1 text-center">
+            <h2 className="truncate text-base font-extrabold text-(--tp)">{formatMonth(month, lang)}</h2>
+            <p className="text-xs text-(--tm)">{t("overview.revision", { n: n(period?.revision ?? 0) })}</p>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            isRound
-            ariaLabel={t("stmt.next")}
-            onClick={() => changeMonth(addMonths(month, 1))}
-          >
+          <Button variant="ghost" size="sm" isRound ariaLabel={t("stmt.next")} onClick={() => changeMonth(addMonths(month, 1))}>
             <LuChevronRight size={17} />
           </Button>
         </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <StatusBadge type="period" status={state} />
-          <span className="text-xs text-(--tm)">{t("overview.revision", { n: n(period?.revision ?? 0) })}</span>
-          {period?.finalizedAt && (
-            <span className="rounded-full bg-(--success-bg) px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-(--success)">
-              {t("stmt.isFinalized")}
-            </span>
-          )}
+        <div className="mt-3">
+          <StateTrack state={state} t={t} />
         </div>
-
+        <div className="mt-3">
+          <Input size="md" type="month" aria-label={t("stmt.month")} value={month} onChange={(event) => changeMonth(event.target.value)} />
+        </div>
         {state === "finalized" && (
-          <p className="mt-2 rounded-xl bg-(--info-bg) px-3 py-2 text-[11px] leading-relaxed text-(--info)">
+          <p className="mt-3 rounded-xl bg-(--info-bg) px-3 py-2 text-xs leading-relaxed text-(--info)">
             {t("stmt.close.correctionNote")}
           </p>
         )}
-      </SectionCard>
+      </section>
 
+      {/* Checklist */}
       {checks.length > 0 && (
-        <SectionCard icon={LuListChecks} title={t("stmt.close.checklist")}>
-          <ul className="space-y-1">
+        <section className="rounded-2xl border border-(--bd) bg-(--bgs) p-3.5">
+          <h3 className="mb-1 flex items-center justify-between gap-2 text-sm font-bold text-(--tp)">
+            {t("stmt.close.checklist")}
+            {failing > 0 && (
+              <span className="text-xs font-semibold text-(--danger)">{n(failing)} ✕</span>
+            )}
+          </h3>
+          <ul>
             {checks.map((check) => (
-              <li key={check.name} className="flex min-h-9 items-center gap-2 rounded-lg bg-(--bgm) px-2.5 text-xs">
+              <li key={check.name} className="flex min-h-10 items-center gap-2.5 border-t border-(--bd) py-1.5 first:border-t-0">
                 {check.ok ? (
-                  <LuCheck size={14} className="shrink-0 text-(--success)" />
+                  <LuCheck size={15} className="shrink-0 text-(--success)" aria-label="ok" />
                 ) : (
-                  <LuCircleAlert size={14} className="shrink-0 text-(--danger)" />
+                  <LuCircleAlert size={15} className="shrink-0 text-(--danger)" aria-label="problem" />
                 )}
-                <span className="min-w-0 flex-1 truncate text-(--ts)">
+                <span className={`min-w-0 flex-1 truncate text-sm ${check.ok ? "text-(--ts)" : "font-semibold text-(--tp)"}`}>
                   {CHECK_KEYS[check.name] ? t(CHECK_KEYS[check.name]) : check.name}
                 </span>
-                {check.state && <span className="shrink-0 text-(--tm)">({check.state})</span>}
+                {check.state && <span className="shrink-0 text-xs text-(--tm)">{check.state}</span>}
               </li>
             ))}
           </ul>
-        </SectionCard>
+        </section>
       )}
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <Button
-          variant="secondary"
-          size="md"
-          className="rounded-xl"
-          leftIcon={<LuEye size={14} />}
-          isLoading={busy === "preview"}
-          isDisabled={Boolean(busy)}
-          onClick={runPreview}
-        >
+      {/* Actions: only what the current state allows */}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <Button variant="secondary" size="md" className="rounded-xl" leftIcon={<LuEye size={14} />} isLoading={busy === "preview"} isDisabled={Boolean(busy)} onClick={runPreview}>
           {t("stmt.close.preview")}
         </Button>
         {state === "open" && (
-          <Button
-            variant="outline"
-            size="md"
-            className="rounded-xl"
-            isLoading={busy === "review"}
-            isDisabled={Boolean(busy)}
-            onClick={() => move("review")}
-          >
+          <Button variant="outline" size="md" className="rounded-xl" isLoading={busy === "review"} isDisabled={Boolean(busy)} onClick={() => move("review")}>
             {t("stmt.close.beginReview")}
           </Button>
         )}
         {state === "review" && (
-          <Button
-            variant="outline"
-            size="md"
-            className="rounded-xl"
-            leftIcon={<LuRotateCcw size={14} />}
-            isLoading={busy === "open"}
-            isDisabled={Boolean(busy)}
-            onClick={() => move("open")}
-          >
+          <Button variant="outline" size="md" className="rounded-xl" leftIcon={<LuRotateCcw size={14} />} isLoading={busy === "open"} isDisabled={Boolean(busy)} onClick={() => move("open")}>
             {t("stmt.close.returnOpen")}
           </Button>
         )}
@@ -318,17 +302,15 @@ export default function ClosePanel({ groupId, initialPeriod, initialChecklist, i
       </div>
 
       {preview && (
-        <SectionCard icon={LuTriangleAlert} tone="warning" title={t("stmt.draftPreview")}>
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-            <MiniStat label={t("stmt.colMeals")} value={n(preview.totalMeals ?? 0)} />
-            <MiniStat label={t("exp.total")} value={fmt(preview.totalExpenses || 0)} />
-            <MiniStat label={t("members.title")} value={n(preview.items?.length ?? 0)} />
-            <MiniStat
-              label={t("stmt.mealRate")}
-              value={preview.mealRate != null ? fmt(preview.mealRate) : "—"}
-            />
-          </div>
-        </SectionCard>
+        <section className="rounded-2xl border border-(--bd) border-l-4 border-l-(--warning) bg-(--bgs) px-3.5 py-2">
+          <h3 className="flex items-center gap-1.5 py-1.5 text-sm font-bold text-(--tp)">
+            <LuTriangleAlert size={14} className="text-(--warning)" aria-hidden="true" /> {t("stmt.draftPreview")}
+          </h3>
+          <LedgerRow label={t("stmt.colMeals")} value={n(preview.totalMeals ?? 0)} />
+          <LedgerRow label={t("exp.total")} value={fmt(preview.totalExpenses || 0)} />
+          <LedgerRow label={t("members.title")} value={n(preview.items?.length ?? 0)} />
+          <LedgerRow label={t("stmt.mealRate")} value={preview.mealRate != null ? fmt(preview.mealRate) : "—"} emphasis />
+        </section>
       )}
 
       <FinalizeModal

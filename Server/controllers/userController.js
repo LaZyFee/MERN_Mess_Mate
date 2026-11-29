@@ -438,7 +438,9 @@ export const googleAuth = async (req, res) => {
     setAccessTokenCookie(res, signAccessToken(user));
     setRefreshTokenCookieWide(res, refreshToken);
     setCSRFCookie(res);
-    return res.redirect(frontend + '/login/success');
+    // /auth/google/callback exists for exactly this landing step; '/login/success'
+    // is not a route in the client and rendered a 404 after a successful OAuth.
+    return res.redirect(frontend + '/auth/google/callback');
 };
 
 // ---------- Download my data ---------- (todo item 13)

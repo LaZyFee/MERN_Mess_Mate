@@ -1,13 +1,9 @@
 "use client";
 
 /**
- * Expenses tab — the ledger of spending.
- *
- * Mobile-first layout:
- *  - segmented control (List / New draft / Advanced)
- *  - compact filter sheet (status + payment) that collapses into a chip
- *  - one-tap import from spreadsheet
- *  - cards expand in place; destructive actions ask for a reason in a modal
+ * Expenses tab (redesigned, logic unchanged).
+ * The three tiles become one ledger summary; "awaiting approval" is the only
+ * line that picks up the warning tone, so it is what the eye lands on.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -18,8 +14,6 @@ import {
     LuSlidersHorizontal,
     LuListFilter,
     LuX,
-    LuChevronDown,
-    LuChevronUp,
 } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import Select from "@/components/shared/Select";
@@ -31,7 +25,7 @@ import { onRealtime } from "@/components/realtime/RealtimeProvider";
 import { useT } from "@/lib/i18n/LangProvider";
 import { useMoney } from "@/lib/hooks/useMoney";
 import { useGroupStore } from "@/lib/store/groupStore";
-import { SegmentedControl, SectionCard, EmptyState } from "../GroupUI";
+import { SegmentedControl, SectionCard, EmptyState, LedgerRow } from "../GroupUI";
 import ExpenseCard from "./ExpenseCard";
 import ExpenseDraftForm from "./ExpenseDraftForm";
 import ExpenseImportWizard from "./ExpenseImportWizard";
@@ -55,9 +49,7 @@ export default function ExpensesClient({
     const canTreasurer = TREASURER_ROLES.includes(role);
 
     const [tab, setTab] = useState("list");
-    const [expenses, setExpenses] = useState(
-        initialExpensePage?.expenses ?? initialExpensePage?.items ?? [],
-    );
+    const [expenses, setExpenses] = useState(initialExpensePage?.expenses ?? initialExpensePage?.items ?? []);
     const [nextCursor, setNextCursor] = useState(initialExpensePage?.nextCursor || null);
     const [status, setStatus] = useState("");
     const [payableOnly, setPayableOnly] = useState(false);
@@ -73,11 +65,7 @@ export default function ExpensesClient({
     const myMembershipId = myMembership ? memberKey(myMembership) : "";
 
     const statusOptions = useMemo(
-        () =>
-            STATUS_VALUES.map((value) => ({
-                value,
-                label: value ? t(`exp.${value}`) : t("exp.allStatuses"),
-            })),
+        () => STATUS_VALUES.map((value) => ({ value, label: value ? t(`exp.${value}`) : t("exp.allStatuses") })),
         [t],
     );
 
@@ -108,8 +96,6 @@ export default function ExpensesClient({
         [groupId, status, payableOnly, nextCursor, showToast, t],
     );
 
-    // Live updates: another member logged an expense for this group.
-    // `load` is read through a ref so filter/cursor changes do not re-subscribe.
     const loadRef = useRef(load);
     loadRef.current = load;
     useEffect(() => {
@@ -133,13 +119,16 @@ export default function ExpensesClient({
     const clearFilters = () => applyFilters({ status: "", payableOnly: false });
 
     const totals = useMemo(() => {
-        const count = expenses.length;
         const sum = expenses.reduce((acc, row) => acc + Number(row.amount || 0), 0);
         const awaiting = expenses.filter((row) => row.status === "submitted").length;
-        return { count, sum, awaiting };
+        return { count: expenses.length, sum, awaiting };
     }, [expenses]);
 
     const activeFilterCount = (status ? 1 : 0) + (payableOnly ? 1 : 0);
+    const reload = () => {
+        setNextCursor(null);
+        load(true);
+    };
 
     return (
         <div className="min-w-0 space-y-3">
@@ -161,97 +150,43 @@ export default function ExpensesClient({
                             type="button"
                             onClick={() => setFiltersOpen((v) => !v)}
                             aria-expanded={filtersOpen}
-                            className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors ${filtersOpen || activeFilterCount
+                            className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--p)/50 ${filtersOpen || activeFilterCount
                                 ? "border-(--p) bg-(--pale) text-(--p)"
                                 : "border-(--bd) bg-(--bgs) text-(--ts)"
                                 }`}
                         >
-                            <LuListFilter size={14} />
+                            <LuListFilter size={14} aria-hidden="true" />
                             {t("exp.status")}
-                            {activeFilterCount > 0 && (
-                                <span className="grid size-4 place-items-center rounded-full bg-(--p) text-[9px] font-bold text-(--bgs)">
-                                    {activeFilterCount}
-                                </span>
-                            )}
-                            {filtersOpen ? <LuChevronUp size={13} /> : <LuChevronDown size={13} />}
+                            {activeFilterCount > 0 && <span className="tabular-nums">· {n(activeFilterCount)}</span>}
                         </button>
-                        <Button
-                            size="sm"
-                            variant="ghost"
-                            isRound
-                            ariaLabel={t("exp.refresh")}
-                            isLoading={loading}
-                            onClick={() => {
-                                setNextCursor(null);
-                                load(true);
-                            }}
-                        >
+                        {activeFilterCount > 0 && (
+                            <Button size="sm" variant="ghost" leftIcon={<LuX size={13} />} onClick={clearFilters}>
+                                {t("exp.clear")}
+                            </Button>
+                        )}
+                        <Button size="sm" variant="ghost" isRound ariaLabel={t("exp.refresh")} isLoading={loading} onClick={reload}>
                             <LuRefreshCw size={15} />
                         </Button>
                         {canTreasurer && (
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                className="ml-auto rounded-full"
-                                leftIcon={<LuFileSpreadsheet size={14} />}
-                                onClick={() => setImportOpen(true)}
-                            >
+                            <Button size="sm" variant="outline" className="ml-auto rounded-full" leftIcon={<LuFileSpreadsheet size={14} />} onClick={() => setImportOpen(true)}>
                                 {t("exp.import")}
                             </Button>
                         )}
                     </div>
 
                     {filtersOpen && (
-                        <div className="rounded-2xl border border-(--bd) bg-(--bgs) p-3">
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                <Select
-                                    size="lg"
-                                    label={t("exp.status")}
-                                    options={statusOptions}
-                                    value={status}
-                                    onChange={(event) => applyFilters({ status: event.target.value })}
-                                />
-                                <div className="flex items-end pb-1">
-                                    <Checkbox
-                                        label={t("exp.payableOnly")}
-                                        isChecked={payableOnly}
-                                        onChange={() => applyFilters({ payableOnly: !payableOnly })}
-                                    />
-                                </div>
+                        <div className="grid grid-cols-1 items-end gap-2 rounded-2xl border border-(--bd) bg-(--bgs) p-3 sm:grid-cols-2">
+                            <Select size="lg" label={t("exp.status")} options={statusOptions} value={status} onChange={(e) => applyFilters({ status: e.target.value })} />
+                            <div className="pb-2">
+                                <Checkbox label={t("exp.payableOnly")} isChecked={payableOnly} onChange={() => applyFilters({ payableOnly: !payableOnly })} />
                             </div>
-                            {activeFilterCount > 0 && (
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="mt-1 rounded-full"
-                                    leftIcon={<LuX size={13} />}
-                                    onClick={clearFilters}
-                                >
-                                    {t("exp.clear")}
-                                </Button>
-                            )}
                         </div>
                     )}
 
-                    <div className="grid grid-cols-3 gap-2">
-                        <div className="rounded-xl bg-(--bgm) px-2.5 py-2">
-                            <p className="truncate text-[10px] font-bold uppercase tracking-wide text-(--tm)">
-                                {t("overview.expenses")}
-                            </p>
-                            <p className="truncate text-sm font-extrabold tabular-nums text-(--tp)">{n(totals.count)}</p>
-                        </div>
-                        <div className="rounded-xl bg-(--bgm) px-2.5 py-2">
-                            <p className="truncate text-[10px] font-bold uppercase tracking-wide text-(--tm)">{t("exp.total")}</p>
-                            <p className="truncate text-sm font-extrabold tabular-nums text-(--tp)">{fmt(totals.sum)}</p>
-                        </div>
-                        <div className="rounded-xl bg-(--warning-bg) px-2.5 py-2">
-                            <p className="truncate text-[10px] font-bold uppercase tracking-wide text-(--warning)">
-                                {t("exp.submitted")}
-                            </p>
-                            <p className="truncate text-sm font-extrabold tabular-nums text-(--warning)">
-                                {n(totals.awaiting)}
-                            </p>
-                        </div>
+                    <div className="rounded-2xl border border-(--bd) bg-(--bgs) px-3.5 py-2">
+                        <LedgerRow label={t("overview.expenses")} value={n(totals.count)} />
+                        <LedgerRow label={t("exp.total")} value={fmt(totals.sum)} emphasis />
+                        {totals.awaiting > 0 && <LedgerRow label={t("exp.submitted")} value={n(totals.awaiting)} tone="warning" />}
                     </div>
 
                     {loading && expenses.length === 0 ? (
@@ -282,30 +217,13 @@ export default function ExpensesClient({
                     ) : (
                         <div className="space-y-2">
                             {expenses.map((expense) => (
-                                <ExpenseCard
-                                    key={expense._id}
-                                    groupId={groupId}
-                                    expense={expense}
-                                    canTreasurer={canTreasurer}
-                                    onChanged={() => {
-                                        setNextCursor(null);
-                                        load(true);
-                                    }}
-                                />
+                                <ExpenseCard key={expense._id} groupId={groupId} expense={expense} canTreasurer={canTreasurer} onChanged={reload} />
                             ))}
                         </div>
                     )}
 
                     {nextCursor && (
-                        <Button
-                            variant="outline"
-                            size="md"
-                            isFullWidth
-                            className="rounded-xl"
-                            isLoading={loadingMore}
-                            isDisabled={loadingMore}
-                            onClick={() => load(false)}
-                        >
+                        <Button variant="outline" size="md" isFullWidth className="rounded-xl" isLoading={loadingMore} onClick={() => load(false)}>
                             {t("exp.loadMore")}
                         </Button>
                     )}
@@ -321,8 +239,7 @@ export default function ExpensesClient({
                         myMembershipId={myMembershipId}
                         onCreated={() => {
                             setTab("list");
-                            setNextCursor(null);
-                            load(true);
+                            reload();
                         }}
                     />
                 </SectionCard>
@@ -330,27 +247,11 @@ export default function ExpensesClient({
 
             {tab === "advanced" && (
                 <SectionCard icon={LuSlidersHorizontal} title={t("exp.advanced")} subtitle={t("exp.legacyTitle")}>
-                    <LegacyExpensePanel
-                        groupId={groupId}
-                        categories={initialCategories}
-                        onChanged={() => {
-                            setNextCursor(null);
-                            load(true);
-                        }}
-                    />
+                    <LegacyExpensePanel groupId={groupId} categories={initialCategories} onChanged={reload} />
                 </SectionCard>
             )}
 
-            <ExpenseImportWizard
-                isOpen={importOpen}
-                onClose={() => setImportOpen(false)}
-                groupId={groupId}
-                onImported={() => {
-                    setNextCursor(null);
-                    load(true);
-                }}
-            />
+            <ExpenseImportWizard isOpen={importOpen} onClose={() => setImportOpen(false)} groupId={groupId} onImported={reload} />
         </div>
     );
 }
-

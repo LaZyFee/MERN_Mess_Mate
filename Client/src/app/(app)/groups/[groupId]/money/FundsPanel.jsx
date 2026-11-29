@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Fund accounts (cash box / wallet / bank) with balances and custody history.
- * Mobile-first: each fund is a card; the creator is a collapsible sheet.
+ * Fund accounts (redesigned, logic unchanged). Each fund is a ledger line:
+ * name and kind left, balance right, custody beneath. No icon bubbles.
  */
 import { useMemo, useState } from "react";
 import { LuLandmark, LuPlus, LuSmartphone, LuWallet, LuCoins, LuUserCog } from "react-icons/lu";
@@ -46,19 +46,12 @@ function CustodianPicker({ groupId, fund, memberships, onChanged }) {
   };
 
   return (
-    <div className="mt-2.5 space-y-2 border-t border-(--bd) pt-2.5">
-      <p className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-(--tm)">
-        <LuUserCog size={12} /> {t("money.custodian")}
+    <div className="mt-3 space-y-2 border-t border-(--bd) pt-3">
+      <p className="flex items-center gap-1.5 text-sm font-semibold text-(--ts)">
+        <LuUserCog size={14} aria-hidden="true" /> {t("money.custodian")}
       </p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
-        <Select
-          size="md"
-          label={t("money.newCustodian")}
-          placeholder={t("money.member")}
-          options={options}
-          value={custodian}
-          onChange={(event) => setCustodian(event.target.value)}
-        />
+        <Select size="md" label={t("money.newCustodian")} placeholder={t("money.member")} options={options} value={custodian} onChange={(e) => setCustodian(e.target.value)} />
         <Button size="md" className="rounded-xl" variant="outline" isLoading={saving} isDisabled={saving || !custodian} onClick={handover}>
           {t("money.handOver")}
         </Button>
@@ -85,20 +78,11 @@ export default function FundsPanel({ groupId, funds = [], memberships = [], role
     [t],
   );
 
-  const total = useMemo(
-    () => funds.reduce((sum, fund) => sum + Number(fund.balancePoisha || 0), 0),
-    [funds],
-  );
-
   const create = async () => {
     if (!name.trim()) return;
     setSaving(true);
     try {
-      await moneyApi.createFund(groupId, {
-        name: name.trim(),
-        kind,
-        maskedIdentifier: masked.trim() || undefined,
-      });
+      await moneyApi.createFund(groupId, { name: name.trim(), kind, maskedIdentifier: masked.trim() || undefined });
       showToast({ status: "success", title: t("money.fundCreated") });
       setName("");
       setMasked("");
@@ -112,24 +96,12 @@ export default function FundsPanel({ groupId, funds = [], memberships = [], role
   };
 
   return (
-    <div className="min-w-0 space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-bold uppercase tracking-wide text-(--tm)">
-          {t("money.funds")} · {fmt(total)}
-        </p>
-        {canCreate && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="rounded-full"
-            leftIcon={<LuPlus size={13} />}
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-          >
-            {t("money.createFund")}
-          </Button>
-        )}
-      </div>
+    <div className="min-w-0 space-y-3">
+      {canCreate && (
+        <Button size="sm" variant="outline" className="rounded-full" leftIcon={<LuPlus size={13} />} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+          {t("money.createFund")}
+        </Button>
+      )}
 
       {open && canCreate && (
         <div className="space-y-2 rounded-2xl border border-(--bd) bg-(--bgm) p-3">
@@ -145,36 +117,30 @@ export default function FundsPanel({ groupId, funds = [], memberships = [], role
       {funds.length === 0 ? (
         <EmptyState icon={LuWallet} title={t("money.noFunds")} body={t("money.fundAssets")} />
       ) : (
-        <div className="space-y-2">
+        <ul className="space-y-2">
           {funds.map((fund) => {
             const Icon = KIND_ICON[fund.kind] || LuWallet;
             return (
-              <div key={fund._id} className="min-w-0 rounded-2xl border border-(--bd) bg-(--bgs) p-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-(--pale) text-(--p)">
-                    <Icon size={16} />
-                  </span>
-                  <div className="min-w-0 flex-1">
+              <li key={fund._id} className="min-w-0 rounded-2xl border border-(--bd) border-l-4 border-l-(--p) bg-(--bgs) p-3.5">
+                <div className="flex min-w-0 items-baseline justify-between gap-3">
+                  <div className="min-w-0">
                     <p className="truncate text-sm font-bold text-(--tp)">{fund.name}</p>
-                    <p className="truncate text-[11px] text-(--tm)">
+                    <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-(--tm)">
+                      <Icon size={12} aria-hidden="true" />
                       {t(`money.fundKind.${fund.kind}`)}
                       {fund.maskedIdentifier ? ` · ${fund.maskedIdentifier}` : ""}
                       {fund.currentCustodian ? ` · ${t("money.custodySet")}` : ""}
                     </p>
                   </div>
-                  <p className="shrink-0 text-[15px] font-extrabold tabular-nums text-(--tp)">{fmt(fund.balancePoisha)}</p>
+                  <p className="shrink-0 text-lg font-extrabold tabular-nums text-(--tp)">{fmt(fund.balancePoisha)}</p>
                 </div>
 
-                {canHandover && (
-                  <CustodianPicker groupId={groupId} fund={fund} memberships={memberships} onChanged={onChanged} />
-                )}
+                {canHandover && <CustodianPicker groupId={groupId} fund={fund} memberships={memberships} onChanged={onChanged} />}
 
                 {Array.isArray(fund.custodianHistory) && fund.custodianHistory.length > 0 && (
                   <details className="mt-2 border-t border-(--bd) pt-2">
-                    <summary className="cursor-pointer text-[11px] font-semibold text-(--tm)">
-                      {t("money.custodyHistory")}
-                    </summary>
-                    <ul className="mt-1 space-y-0.5 text-[11px] text-(--tm)">
+                    <summary className="cursor-pointer text-xs font-semibold text-(--tm)">{t("money.custodyHistory")}</summary>
+                    <ul className="mt-1 space-y-0.5 text-xs text-(--tm)">
                       {fund.custodianHistory.map((entry, index) => (
                         <li key={entry._id || index}>
                           {entry.from ? formatDay(String(entry.from).slice(0, 10), lang) : "—"} →{" "}
@@ -184,10 +150,10 @@ export default function FundsPanel({ groupId, funds = [], memberships = [], role
                     </ul>
                   </details>
                 )}
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
     </div>
   );

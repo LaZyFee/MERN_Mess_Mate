@@ -14,7 +14,7 @@ import React, {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { FiCalendar, FiChevronDown, FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import Button from "./Button";
 import Input from "./Input";
 
@@ -249,6 +249,15 @@ const DatePicker = forwardRef(function DatePicker(
     });
   };
 
+  // Keep the visible (styled) input in sync when typed into. The calendar is the
+  // primary input method, but React requires onChange whenever value is set on a
+  // form field, otherwise it renders read-only and warns.
+  const handleTriggerChange = (e) => {
+    const next = e.target.value;
+    if (!isControlled) setInternalValue(next);
+    emitChange(next);
+  };
+
   const selectValue = (nextValue) => {
     if (!isControlled) setInternalValue(nextValue);
     emitChange(nextValue);
@@ -291,7 +300,7 @@ const DatePicker = forwardRef(function DatePicker(
         aria-label="Back to calendar"
         className="border-(--bd2)"
         onClick={() => setDateView("calendar")}
-        leftIcon={<ChevronLeft size={16} />}
+        leftIcon={<FiChevronLeft size={16} />}
       />
       <span className="text-sm font-extrabold text-(--tp)">{title}</span>
       <div className="w-8" />
@@ -341,7 +350,7 @@ const DatePicker = forwardRef(function DatePicker(
         helperText={helperText}
         variant="outline"
         size="md"
-        leftElement={<Calendar size={16} />}
+        leftElement={<FiCalendar size={16} />}
         value={
           selectedDate
             ? selectedDate.toLocaleDateString(undefined, {
@@ -361,6 +370,7 @@ const DatePicker = forwardRef(function DatePicker(
         className={`cursor-pointer ${className}`}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
+        onChange={handleTriggerChange}
         onClick={toggleOpen}
         onBlur={onBlur}
         onFocus={onFocus}
@@ -389,7 +399,7 @@ const DatePicker = forwardRef(function DatePicker(
                       className="border-(--bd2)"
                       disabled={isPrevDisabled}
                       onClick={() => changeMonth(-1)}
-                      leftIcon={<ChevronLeft size={16} />}
+                      leftIcon={<FiChevronLeft size={16} />}
                     />
 
                     <div className="flex items-center gap-1.5">
@@ -400,7 +410,7 @@ const DatePicker = forwardRef(function DatePicker(
                         aria-label="Choose month"
                         className="border-(--bd2) font-bold"
                         onClick={() => setDateView("month")}
-                        rightIcon={<ChevronDown size={12} className="text-(--tm)" />}
+                        rightIcon={<FiChevronDown size={12} className="text-(--tm)" />}
                       >
                         {MONTHS[visibleMonth].slice(0, 3)}
                       </Button>
@@ -411,7 +421,7 @@ const DatePicker = forwardRef(function DatePicker(
                         aria-label="Choose year"
                         className="border-(--bd2) font-bold"
                         onClick={() => setDateView("year")}
-                        rightIcon={<ChevronDown size={12} className="text-(--tm)" />}
+                        rightIcon={<FiChevronDown size={12} className="text-(--tm)" />}
                       >
                         {visibleYear}
                       </Button>
@@ -425,7 +435,7 @@ const DatePicker = forwardRef(function DatePicker(
                       className="border-(--bd2)"
                       disabled={isNextDisabled}
                       onClick={() => changeMonth(1)}
-                      leftIcon={<ChevronRight size={16} />}
+                      leftIcon={<FiChevronRight size={16} />}
                     />
                   </div>
 

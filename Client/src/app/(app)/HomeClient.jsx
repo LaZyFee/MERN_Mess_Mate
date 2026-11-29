@@ -17,6 +17,7 @@ import Badge from "@/components/shared/Badge";
 import Avatar from "@/components/shared/Avatar";
 import { useToast } from "@/components/shared/ToastProvider";
 import { groupsApi } from "@/lib/api/groups";
+import { refreshSession } from "@/lib/api/browserApi";
 import { useGroupStore } from "@/lib/store/groupStore";
 import { useT } from "@/lib/i18n/LangProvider";
 import Input from "@/components/shared/Input";
@@ -111,6 +112,10 @@ export default function HomeClient({ initialGroups }) {
   const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
+      // A returning visitor can land here with an expired mm_at while the server
+      // render could not rotate it (no Set-Cookie from a Server Component).
+      // Rotate first so the first real call is not a 401 in the console.
+      await refreshSession().catch(() => false);
       const data = await groupsApi.myGroups();
       setGroups(data?.groups || data || []);
     } catch (ex) {

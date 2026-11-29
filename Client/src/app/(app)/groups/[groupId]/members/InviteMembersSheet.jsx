@@ -106,16 +106,16 @@ export default function InviteMembersSheet({
     }
   };
 
-  const share = async () => {
-    if (navigator.share && joinLink) {
+  const share = async (url = joinLink) => {
+    if (navigator.share && url) {
       try {
-        await navigator.share({ title: t("more.shareTitle"), url: joinLink });
+        await navigator.share({ title: t("more.shareTitle"), url });
         return;
       } catch {
         /* user cancelled — fall through to copy */
       }
     }
-    copy(joinLink, t("more.copied"));
+    copy(url, t("more.copied"));
   };
 
   async function regenerate() {
@@ -273,6 +273,37 @@ export default function InviteMembersSheet({
                       </p>
                     </div>
                   </div>
+                  {meta.code && (
+                    <div className="mt-2 grid grid-cols-3 gap-1.5">
+                      <Button
+                        size="sm"
+                        className="rounded-lg"
+                        variant="outline"
+                        leftIcon={<LuCopy size={13} />}
+                        onClick={() => copy(meta.code, t("more.copied"))}
+                      >
+                        {t("more.copyCode")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="rounded-lg"
+                        variant="outline"
+                        leftIcon={<LuLink size={13} />}
+                        onClick={() => share(`${appUrl}/join?code=${meta.code}`)}
+                      >
+                        {t("more.copyLink")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="rounded-lg"
+                        variant="outline"
+                        leftIcon={<LuShare2 size={13} />}
+                        onClick={() => share(`${appUrl}/join?code=${meta.code}`)}
+                      >
+                        {t("more.share")}
+                      </Button>
+                    </div>
+                  )}
                   <p className="mt-2 text-[11px] leading-relaxed text-(--tm)">{t("more.inviteHint")}</p>
                 </div>
               ) : (
@@ -283,6 +314,7 @@ export default function InviteMembersSheet({
 
               <Button
                 size="md"
+                variant="primary"
                 className="rounded-xl"
                 isFullWidth
                 leftIcon={<LuRefreshCw size={14} />}
@@ -314,6 +346,7 @@ export default function InviteMembersSheet({
               />
               <Button
                 size="md"
+                variant="primary"
                 className="rounded-xl"
                 isFullWidth
                 leftIcon={<LuMail size={14} />}
@@ -348,6 +381,7 @@ export default function InviteMembersSheet({
                       <p className="min-w-0 flex-1 truncate text-[13px] font-semibold text-(--tp)">{name}</p>
                       <Button
                         size="sm"
+                        variant="primary"
                         className="shrink-0 rounded-lg"
                         leftIcon={<LuCheck size={12} />}
                         isLoading={approving === id}

@@ -40,6 +40,18 @@ export const csrfProtection = (req, res, next) => {
     if (!hasAuthCookies) {
         return next();
     }
+    // Refresh is exempt from the double-submit check: it exists precisely to
+    // mint a session when the access token has expired, and the new `mm_csrf`
+    // value is only issued ON SUCCESS. Requiring a matching token here would
+    // brick recovery for any client whose `mm_csrf` cookie was lost or the
+    // token rotated in another tab (403 instead of a rotation). It is not
+    // CSRF-exploitable: the response is unreadable cross-origin (CORS), the
+    // refresh token stays HttpOnly, and attackers cannot guess a session
+    // family id.
+    if (req.path === '/api/users/refresh') {
+        return next();
+    }
+
     const csrfCookie = getCookie(req, CSRF_COOKIE);
     const csrfHeader = req.headers['x-csrf-token'];
 

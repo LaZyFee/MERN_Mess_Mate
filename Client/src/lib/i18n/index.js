@@ -16,6 +16,7 @@ import "./dict/landing";
 import "./dict/group";
 import "./dict/app";
 import "./dict/guide";
+import "./dict/meal";
 
 export const LANGS = ["en", "bn"];
 export const DEFAULT_LANG = "en";

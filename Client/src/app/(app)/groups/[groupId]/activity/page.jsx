@@ -9,6 +9,7 @@ export default async function ActivityPage({ params }) {
   let events = [];
   try {
     events = await getGroupActivity(groupId);
+    console.log("🚀 ~ ActivityPage ~ events:", events);
   } catch (error) {
     if (error?.status === 401) redirect(`/login?next=${encodeURIComponent(`/groups/${groupId}/activity`)}`);
     // 403 = not an owner/manager/treasurer/auditor: show the explanatory card instead
