@@ -1,15 +1,20 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { cookies } from "next/headers";
+import { normalizeLang, translate } from "@/lib/i18n";
 import AuthShell from "@/components/auth/AuthShell";
 import Button from "@/components/shared/Button";
 import PasswordInput from "@/components/auth/PasswordInput";
 import PasswordStrengthMeter from "@/components/shared/PasswordStrengthMeter";
 import { useToast } from "@/components/shared/ToastProvider";
+import { useT } from "@/lib/i18n/LangProvider";
 import { authApi } from "@/lib/api/auth";
 
 function ResetForm({ token }) {
+  const t = useT();
   const router = useRouter();
   const { showToast } = useToast();
   const [form, setForm] = useState({ password: "", confirm: "" });
@@ -22,11 +27,11 @@ function ResetForm({ token }) {
   async function handleSubmit(e) {
     e.preventDefault();
     const errs = {};
-    if (form.password.length < 8) errs.password = "Use at least 8 characters";
-    else if (!/[A-Z]/.test(form.password)) errs.password = "Add an uppercase letter";
-    else if (!/[a-z]/.test(form.password)) errs.password = "Add a lowercase letter";
-    else if (!/\d/.test(form.password)) errs.password = "Add a number";
-    if (form.password !== form.confirm) errs.confirm = "Passwords don't match";
+    if (form.password.length < 8) errs.password = t("reset.errorPasswordShort");
+    else if (!/[A-Z]/.test(form.password)) errs.password = t("reset.errorPasswordUpper");
+    else if (!/[a-z]/.test(form.password)) errs.password = t("reset.errorPasswordLower");
+    else if (!/\d/.test(form.password)) errs.password = t("reset.errorPasswordDigit");
+    if (form.password !== form.confirm) errs.confirm = t("reset.errorPasswordMismatch");
     if (Object.keys(errs).length) {
       setErrors(errs);
       return;
@@ -40,8 +45,8 @@ function ResetForm({ token }) {
     } catch (ex) {
       showToast({
         status: "error",
-        title: "Couldn't reset your password",
-        description: ex?.data?.message || "The link may have expired. Request a new one.",
+        title: t("reset.errorTitle"),
+        description: ex?.data?.message || t("reset.errorDesc"),
       });
     } finally {
       setLoading(false);
@@ -53,15 +58,14 @@ function ResetForm({ token }) {
     if (!token) {
       showToast({
         status: "error",
-        title: "This link isn't valid",
-        description: "It may have expired or already been used.",
+        title: t("reset.invalidLink"),
         duration: 8000,
       });
     } else if (done) {
       showToast({
         status: "success",
-        title: "Password updated",
-        description: "Taking you to sign in...",
+        title: t("reset.successTitle"),
+        description: t("reset.successDesc"),
         duration: 2500,
       });
     }
@@ -75,7 +79,7 @@ function ResetForm({ token }) {
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
       <div>
         <PasswordInput
-          label="New password"
+          label={t("reset.newPassword")}
           isRequired
           value={form.password}
           onChange={set("password")}
@@ -86,7 +90,7 @@ function ResetForm({ token }) {
         <PasswordStrengthMeter password={form.password} compact />
       </div>
       <PasswordInput
-        label="Confirm password"
+        label={t("reset.confirmPassword")}
         isRequired
         value={form.confirm}
         onChange={set("confirm")}
@@ -95,7 +99,7 @@ function ResetForm({ token }) {
         autoComplete="new-password"
       />
       <Button type="submit" variant="primary" size="lg" isFullWidth isLoading={loading} isDisabled={loading}>
-        Save new password
+        {t("reset.save")}
       </Button>
     </form>
   );
@@ -104,11 +108,11 @@ function ResetForm({ token }) {
 export default function ResetPasswordClient({ token = "" }) {
   return (
     <AuthShell
-      title="Choose a new password"
-      subtitle="Pick something you don't use anywhere else."
+      title={t("reset.title")}
+      subtitle={t("reset.subtitle")}
       footer={
         <Link href="/login" className="font-semibold text-(--p) no-underline hover:underline">
-          Back to sign in
+          {t("reset.back")}
         </Link>
       }
     >

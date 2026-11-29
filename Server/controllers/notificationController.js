@@ -80,6 +80,58 @@ export const manualShareLinks = async (req, res, next) => {
 };
 
 /**
+ * GET /api/groups/:groupId/notifications/whatsapp-share?statementId=
+ * Owner/treasurer hand-off: per-member WhatsApp text + wa.me link, built from the
+ * FROZEN statement snapshot (safe to send days later). Consent is NOT required —
+ * the owner sends this himself from his personal WhatsApp.
+ */
+export const whatsappShareTexts = async (req, res, next) => {
+    try {
+        const { groupId } = req.params;
+        const statementId = req.validated?.query?.statementId;
+        if (!statementId) return res.status(400).json({ msg: 'statementId is required' });
+
+        const { default: Statement } = await import('../models/Statement.js');
+        const { default: Membership } = await import('../models/Membership.js');
+        const { default: User } = await import('../models/User.js');
+        const { buildStatementWaText, buildWaLink, normalizeWaNumber } = await import('../utils/whatsapp.js');
+
+        const statement = await Statement.findOne({ _id: statementId, groupId }).lean();
+        if (!statement) return res.status(404).json({ msg: 'Statement not found' });
+
+        const groupName = req.group?.name || 'your mess group';
+        const ids = statement.items.map(i => i.membershipId);
+        const memberships = await Membership.find({ _id: { $in: ids } }).select('user').lean();
+        const userByMembership = new Map(memberships.map(m => [String(m._id), m.user]));
+        const users = await User.find({
+            _id: { $in: memberships.map(m => m.user).filter(Boolean) },
+        }).select('whatsapp username').lean();
+        const userById = new Map(users.map(u => [String(u._id), u]));
+
+        const members = statement.items.map((item) => {
+            const user = userById.get(String(userByMembership.get(String(item.membershipId)))) || {};
+            const text = buildStatementWaText({ groupName, month: statement.month, version: statement.version, item });
+            const number = normalizeWaNumber(user.whatsapp) || '';
+            return {
+                membershipId: String(item.membershipId),
+                displayName: item.displayName,
+                whatsapp: number,
+                status: item.status,
+                amountPoisha: Math.abs(Number(item.closingCredit) || 0),
+                text,
+                link: number ? buildWaLink(number, text) : null,
+            };
+        });
+
+        res.json({
+            statement: { _id: statement._id, month: statement.month, version: statement.version, state: statement.state },
+            groupName,
+            members,
+        });
+    } catch (err) { next(err); }
+};
+
+/**
  * GET /api/notifications/whatsapp/webhook (Meta verification handshake)
  */
 export const whatsappWebhookVerify = (req, res) => {

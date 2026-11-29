@@ -34,6 +34,9 @@ export default function StatementsClient({ groupId, initialGroup, initialData })
   const [activeVersionId, setActiveVersionId] = useState(initialData?.versions?.[0]?._id || "");
   const [tab, setTab] = useState("statements");
   const [loading, setLoading] = useState(false);
+  // Per-member WhatsApp texts from the last finalize — shown immediately on the
+  // new statement so the owner doesn't have to wait for a refetch.
+  const [shareRows, setShareRows] = useState(null);
 
   const activeStatement = useMemo(
     () => versions.find((v) => String(v._id) === String(activeVersionId)) || versions[0] || null,
@@ -50,6 +53,10 @@ export default function StatementsClient({ groupId, initialGroup, initialData })
         setVersions(list);
         setActiveMonth(month);
         setActiveVersionId(versionId || list[0]?._id || "");
+        // Consume the hand-off rows once they're showing for their own statement.
+        setShareRows((prev) =>
+          prev && String(list[0]?._id) !== String(prev.statementId) ? null : prev,
+        );
       } catch (ex) {
         showToast({ status: "error", title: t("stmt.couldNotLoad"), description: ex?.message });
       } finally {
@@ -101,6 +108,9 @@ export default function StatementsClient({ groupId, initialGroup, initialData })
             ) : (
               <StatementDetail
                 groupId={groupId}
+                groupName={initialGroup?.name}
+                myRole={role}
+                shareRows={shareRows && String(shareRows.statementId) === String(activeStatement?._id) ? shareRows.members : null}
                 statement={activeStatement}
                 versions={versions}
                 activeVersionId={activeVersionId}
@@ -117,10 +127,14 @@ export default function StatementsClient({ groupId, initialGroup, initialData })
           initialPeriod={period}
           initialChecklist={checklist}
           initialMonth={activeMonth}
-          onFinalized={(month) => {
+          onFinalized={(month, statement, waShares) => {
             setPeriod(null);
             setChecklist(null);
-            loadVersions(month);
+            if (Array.isArray(waShares)) {
+              setShareRows({ statementId: statement?._id || "", members: waShares });
+            }
+            setTab("statements");
+            loadVersions(month, statement?._id);
             statementsApi
               .list(groupId)
               .then((data) => setStatements(data?.statements || data || []))

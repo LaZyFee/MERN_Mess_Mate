@@ -171,7 +171,9 @@ export default function ClosePanel({ groupId, initialPeriod, initialChecklist, i
       setFinalizeOpen(false);
       setPreview(null);
       await loadMonth(month);
-      onFinalized?.(month);
+      // Hand the freshly built per-member WhatsApp texts to the statements view
+      // so the owner can start sending right away (no second round-trip).
+      onFinalized?.(month, res?.statement, res?.waShares);
     } catch (ex) {
       if (ex?.status === 409) {
         showToast({ status: "warning", title: t("stmt.dataChanged"), description: t("stmt.close.retry") });

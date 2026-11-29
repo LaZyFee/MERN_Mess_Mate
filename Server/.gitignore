@@ -11,6 +11,8 @@ dist
 dist-ssr
 *.local
 .env
+# Local-only test env (app.js loads this instead of .env when NODE_ENV=test)
+.env.test
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

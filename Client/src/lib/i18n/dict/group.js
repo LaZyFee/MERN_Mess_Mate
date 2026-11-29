@@ -438,6 +438,32 @@ registerDictionary("en", "stmt", {
     "close.correctionNote": "Corrections create a new statement version.",
     "close.retry": "Something changed — refreshing, please retry.",
 });
+registerDictionary("en", "wapp", {
+    "title": "Bill on WhatsApp",
+    "hint": "Sends from your own WhatsApp — MealMate only fills in the message. Pick a member to send his bill, or share the whole month in the group chat.",
+    "shareGroup": "Group message",
+    "filterAll": "Everyone",
+    "filterOwes": "Owing",
+    "filterReceives": "Receiving",
+    "filterSettled": "Settled",
+    "numberSaved": "number saved",
+    "noNumber": "no WhatsApp number",
+    "noNumberBody": "Add it on the member's profile, or type it here before sending.",
+    "groupFallback": "Mess group",
+    "editorTitle": "Send bill",
+    "cancel": "Cancel",
+    "resetText": "Reset text",
+    "copy": "Copy text",
+    "open": "Open WhatsApp",
+    "number": "WhatsApp number",
+    "numberHelper": "Country code + number, digits only (e.g. 8801712345678).",
+    "message": "Message",
+    "markupHelper": "*bold* and _italic_ are WhatsApp formatting.",
+    "preview": "Preview",
+    "sendTip": "WhatsApp opens with this text already in the input box — just tap send.",
+    "copied": "Copied — paste it into WhatsApp",
+    "copyFailed": "Could not copy automatically — select the text and copy it",
+});
 registerDictionary("bn", "stmt", {
     "tabStatements": "স্টেটমেন্ট",
     "tabClose": "মাস শেষের হিসাব",
@@ -480,6 +506,32 @@ registerDictionary("bn", "stmt", {
     "close.correctionNote": "সংশোধন করলে স্টেটমেন্টের নতুন সংস্করণ তৈরি হয়।",
     "close.retry": "কিছু বদলে গেছে — রিফ্রেশ হচ্ছে, আবার চেষ্টা করুন।",
 });
+registerDictionary("bn", "wapp", {
+    "title": "হোয়াটসঅ্যাপে বিল",
+    "hint": "আপনার নিজের হোয়াটসঅ্যাপ থেকেই যাবে — MealMate শুধু মেসেজটি তৈরি করে দেয়। সদস্য বেছে তার বিল পাঠান, অথবা গ্রুপ চ্যাটে পুরো মাসের হিসাব শেয়ার করুন।",
+    "shareGroup": "গ্রুপ মেসেজ",
+    "filterAll": "সবাই",
+    "filterOwes": "বাকি আছে",
+    "filterReceives": "পাবেন",
+    "filterSettled": "মিটে গেছে",
+    "numberSaved": "নম্বর সংরক্ষিত",
+    "noNumber": "হোয়াটসঅ্যাপ নম্বর নেই",
+    "noNumberBody": "সদস্যের প্রোফাইলে যোগ করুন, অথবা পাঠানোর আগে এখানেই লিখুন।",
+    "groupFallback": "মেস গ্রুপ",
+    "editorTitle": "বিল পাঠান",
+    "cancel": "বাতিল",
+    "resetText": "আগের লেখায় ফেরান",
+    "copy": "টেক্সট কপি",
+    "open": "হোয়াটসঅ্যাপ খুলুন",
+    "number": "হোয়াটসঅ্যাপ নম্বর",
+    "numberHelper": "দেশের কোডসহ শুধু সংখ্যা (যেমন 8801712345678)।",
+    "message": "মেসেজ",
+    "markupHelper": "*বোল্ড* ও _ইটালিক_ হোয়াটসঅ্যাপ ফরম্যাটিং।",
+    "preview": "পূর্বরূপ",
+    "sendTip": "হোয়াটসঅ্যাপ খুললে মেসেজটি ইনপুট বক্সে লেখা থাকবে — শুধু সেন্ড চাপুন।",
+    "copied": "কপি হয়েছে — হোয়াটসঅ্যাপে পেস্ট করুন",
+    "copyFailed": "স্বয়ংক্রিয়ভাবে কপি হয়নি — টেক্সটটি সিলেক্ট করে কপি করুন",
+});
 
 // ---------------- Board (routine / notes / menu / duties) ----------------
 registerDictionary("en", "board", {
@@ -518,6 +570,9 @@ registerDictionary("en", "board", {
     "dutyStatus.swapped": "Swapped",
     "dutyStatus.skipped": "Skipped",
     "dutyStatus.cancelled": "Cancelled",
+    "sections": "Board sections",
+    "notices": "Notices",
+    "stock": "Stock",
 });
 registerDictionary("bn", "board", {
     "today": "আজ",
@@ -555,6 +610,9 @@ registerDictionary("bn", "board", {
     "dutyStatus.swapped": "বদলানো",
     "dutyStatus.skipped": "বাদ দেওয়া",
     "dutyStatus.cancelled": "বাতিল",
+    "sections": "বোর্ড সেকশন",
+    "notices": "নোটিস",
+    "stock": "মজুদ",
 });
 // ---------------- More (budgets, assets, disputes, reconciliation) ----------------
 registerDictionary("en", "more", {
@@ -1444,4 +1502,28 @@ registerDictionary("bn", "charts", {
   "month": "মাস",
   "granularity.month": "এই মাস",
   "granularity.year": "পুরো বছর",
+  "exp.all": "All",
+  "exp.expense": "Expense",
+  "exp.money_transaction": "Money transaction",
+  "exp.statement_item": "Statement item",
+  "status.all": "All states",
+  "status.pending": "Pending",
+  "status.sent": "Sent",
+  "status.failed": "Failed",
+  "status.skipped": "Skipped",
+  "status.not_configured": "Not configured",
+});
+registerDictionary("bn", "exp", {
+  "exp.all": "সব",
+  "exp.expense": "খরচ",
+  "exp.money_transaction": "টাকার লেনদেন",
+  "exp.statement_item": "স্টেটমেন্টের আইটেম",
+});
+registerDictionary("bn", "status", {
+  "status.all": "সব অবস্থা",
+  "status.pending": "অপেক্ষমাণ",
+  "status.sent": "পাঠানো হয়েছে",
+  "status.failed": "ব্যর্থ",
+  "status.skipped": "বাদ দেওয়া",
+  "status.not_configured": "কনফিগার করা হয়নি",
 });

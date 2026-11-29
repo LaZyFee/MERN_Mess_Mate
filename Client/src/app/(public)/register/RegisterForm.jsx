@@ -7,22 +7,24 @@ import Input from "@/components/shared/Input";
 import PasswordInput from "@/components/auth/PasswordInput";
 import PasswordStrengthMeter from "@/components/shared/PasswordStrengthMeter";
 import { useToast } from "@/components/shared/ToastProvider";
+import { useT } from "@/lib/i18n/LangProvider";
 import { authApi } from "@/lib/api/auth";
 
-function validate(form) {
+function validate(form, t) {
   const e = {};
-  if (!form.username.trim()) e.username = "Choose a username";
-  if (!form.email.trim()) e.email = "Enter your email";
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = "That email doesn't look right";
-  if (form.password.length < 8) e.password = "Use at least 8 characters";
-  else if (!/[A-Z]/.test(form.password)) e.password = "Add an uppercase letter";
-  else if (!/[a-z]/.test(form.password)) e.password = "Add a lowercase letter";
-  else if (!/\d/.test(form.password)) e.password = "Add a number";
-  if (form.password !== form.confirmPassword) e.confirmPassword = "Passwords don't match";
+  if (!form.username.trim()) e.username = t("auth.register.errorUsername");
+  if (!form.email.trim()) e.email = t("auth.register.errorEmail");
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = t("auth.register.errorEmailInvalid");
+  if (form.password.length < 8) e.password = t("auth.register.errorPasswordShort");
+  else if (!/[A-Z]/.test(form.password)) e.password = t("auth.register.errorPasswordUpper");
+  else if (!/[a-z]/.test(form.password)) e.password = t("auth.register.errorPasswordLower");
+  else if (!/\d/.test(form.password)) e.password = t("auth.register.errorPasswordDigit");
+  if (form.password !== form.confirmPassword) e.confirmPassword = t("auth.register.errorPasswordMismatch");
   return e;
 }
 
 export default function RegisterForm() {
+  const t = useT();
   const router = useRouter();
   const { showToast } = useToast();
   const [form, setForm] = useState({ username: "", email: "", phone: "", password: "", confirmPassword: "" });
@@ -33,7 +35,7 @@ export default function RegisterForm() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    const errs = validate(form);
+    const errs = validate(form, t);
     if (Object.keys(errs).length) {
       setErrors(errs);
       return;
@@ -55,8 +57,8 @@ export default function RegisterForm() {
       } else {
         showToast({
           status: "error",
-          title: "Couldn't create your account",
-          description: err?.data?.message || err?.message || "Try again in a moment.",
+          title: t("auth.register.errorCreateTitle"),
+          description: err?.data?.message || err?.message || t("auth.register.errorCreateDesc"),
         });
       }
     } finally {
@@ -68,7 +70,7 @@ export default function RegisterForm() {
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
       <Input
         size="lg"
-        label="Username"
+        label={t("auth.register.username")}
         isRequired
         value={form.username}
         onChange={set("username")}
@@ -78,7 +80,7 @@ export default function RegisterForm() {
       />
       <Input
         size="lg"
-        label="Email"
+        label={t("auth.register.email")}
         type="email"
         isRequired
         value={form.email}
@@ -90,7 +92,7 @@ export default function RegisterForm() {
       />
       <Input
         size="lg"
-        label="Phone (optional)"
+        label={t("auth.register.phone")}
         type="tel"
         value={form.phone}
         onChange={set("phone")}
@@ -98,11 +100,11 @@ export default function RegisterForm() {
         errorMessage={errors.phone}
         autoComplete="tel"
         inputMode="tel"
-        helperText="Used for WhatsApp reminders."
+        helperText={t("auth.register.phoneHelper")}
       />
       <div>
         <PasswordInput
-          label="Password"
+          label={t("auth.register.password")}
           isRequired
           value={form.password}
           onChange={set("password")}
@@ -113,7 +115,7 @@ export default function RegisterForm() {
         <PasswordStrengthMeter password={form.password} compact />
       </div>
       <PasswordInput
-        label="Confirm password"
+        label={t("auth.register.confirmPassword")}
         isRequired
         value={form.confirmPassword}
         onChange={set("confirmPassword")}
@@ -122,7 +124,7 @@ export default function RegisterForm() {
         autoComplete="new-password"
       />
       <Button type="submit" size="lg" variant="primary" isFullWidth isLoading={loading} isDisabled={loading}>
-        Create account
+        {t("auth.register.submit")}
       </Button>
     </form>
   );

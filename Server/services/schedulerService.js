@@ -10,6 +10,7 @@ import { registerRoutineJobs } from './routineJobs.js';
 import { enqueueNotification } from './outboxWorker.js';
 import { audit } from '../models/AuditEvent.js';
 import { runJob } from './jobRunner.js';
+import { schedulerEnabled } from '../config/runtime.js';
 import { notify, notifyAdmins } from './inboxService.js';
 import User from '../models/User.js';
 import DutyAssignment from '../models/DutyAssignment.js';
@@ -136,6 +137,10 @@ export const applyDefaultMealsForPreviousDay = async () => {
 export const checkPeriodDeadlines = async () => {
     const month = currentDhakaMonth();
     const openPeriods = await Period.find({ state: 'open' }).lean();
+    const groupNames = new Map(
+        (await MessGroup.find({ _id: { $in: openPeriods.map(p => p.groupId) } }).select('name').lean())
+            .map(g => [String(g._id), g.name])
+    );
 
     for (const period of openPeriods) {
         // If current month has moved past this period's month, review is due
@@ -166,11 +171,17 @@ export const checkPeriodDeadlines = async () => {
                         groupId: period.groupId,
                         userId: m.user._id,
                         channel: 'email',
-                        purpose: 'reminder',
+                        purpose: 'deadline_reminder',
+                        templateVersion: 'v2',
                         recipientEmail: m.user.email,
                         payload: {
-                            subject: `MealMate: Review deadline reminder for ${period.month}`,
-                            html: `<p>${text}</p>`,
+                            template: 'deadline_reminder',
+                            templateData: {
+                                name: m.user.username,
+                                groupName: groupNames.get(String(period.groupId)) || 'your mess group',
+                                month: period.month,
+                                periodUrl: `${process.env.FRONTEND_URL}/groups/${period.groupId}/statements`,
+                            },
                         },
                         dedupeKey: `deadline_${period.groupId}_${period.month}_${m.user._id}`,
                     }).catch(() => { });
@@ -257,7 +268,13 @@ export const getSchedulerHeartbeat = () => ({
 
 export const startScheduler = (intervalMs = 60 * 60 * 1000) => { // default 1 hour
     if (schedulerTimer) return;
-    if (process.env.ENABLE_SCHEDULER === 'false') return;
+    // Serverless / API-only hosts must not run cron-style jobs here (see config/runtime.js).
+    // Job functions (ALL_JOBS, runAllJobs, individual job* exports) remain intact and
+    // can be invoked by a dedicated worker host or a manual/admin trigger later.
+    if (!schedulerEnabled()) {
+        console.log('[scheduler] not started (WORKERS_MODE=api or scheduler disabled)');
+        return;
+    }
 
     // Run once on boot after a 10s warmup
     setTimeout(async () => {

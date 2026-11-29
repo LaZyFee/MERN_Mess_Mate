@@ -19,6 +19,7 @@ import {
     signAccessToken, signRefreshToken, saveRefreshToken, clearRefreshToken,
     verifyRefreshToken, randomToken, setRefreshTokenCookie, clearRefreshTokenCookie,
     getCookie, setRefreshTokenCookieWide, setAccessTokenCookie, clearAccessTokenCookie,
+    cookieSameSite,
 } from '../utils/tokens.js';
 import { setCSRFCookie } from '../middleware/csrf.js';
 import { sendPasswordResetEmail, sendVerificationEmail } from '../utils/mailer.js';
@@ -230,7 +231,7 @@ export const logout = async (req, res, next) => {
         clearAccessTokenCookie(res);
         // Clear CSRF cookie
         const isProd = process.env.NODE_ENV === 'production';
-        const sameSite = isProd ? 'Strict' : 'Lax';
+        const sameSite = cookieSameSite(isProd);
         res.append('Set-Cookie', [
             'mm_csrf=',
             'HttpOnly',

@@ -13,6 +13,9 @@ import { useT } from "@/lib/i18n/LangProvider";
 import { useMoney } from "@/lib/hooks/useMoney";
 import { EmptyState } from "../GroupUI";
 import ExplainBillDrawer from "./ExplainBillDrawer";
+import WappComposer from "./WappComposer";
+
+const SHARE_ROLES = ["owner", "manager", "treasurer"];
 
 const COLUMNS = [
   { key: "mealUnits", labelKey: "stmt.colMeals", numeric: true },
@@ -52,7 +55,7 @@ function SummaryTile({ icon: Icon, label, value, accent = false }) {
   );
 }
 
-export default function StatementDetail({ statement, versions = [], activeVersionId, onSelectVersion, groupId }) {
+export default function StatementDetail({ statement, versions = [], activeVersionId, onSelectVersion, groupId, groupName, myRole = "member", shareRows = null }) {
   const t = useT();
   const { lang, fmt, n } = useMoney();
   const [explain, setExplain] = useState(null);
@@ -220,6 +223,15 @@ export default function StatementDetail({ statement, versions = [], activeVersio
           v: n(statement.version),
         })}
       </p>
+
+      {SHARE_ROLES.includes(myRole) && (
+        <WappComposer
+          groupId={groupId}
+          statement={statement}
+          groupName={groupName}
+          initialMembers={shareRows}
+        />
+      )}
 
       {explain && (
         <ExplainBillDrawer

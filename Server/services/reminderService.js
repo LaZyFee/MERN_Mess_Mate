@@ -64,16 +64,26 @@ export const sendDebtorReminders = async ({
         });
         for (const channel of target.channels) {
             if ((sentCount.get(`${target.membershipId}:${channel}`) || 0) >= MAX_CHANNELS) continue;
+            const displayName = statement.items.find(i => String(i.membershipId) === String(target.membershipId))?.displayName;
             rows.push({
                 groupId, statementId: statement._id, membershipId: target.membershipId, userId: target.userId,
-                channel, purpose: 'reminder', templateVersion: 'v1',
+                channel, purpose: 'reminder', templateVersion: 'v2',
                 dedupeKey: reminderDedupeKey({
                     groupId, month, version: statement.version, membershipId: target.membershipId, channel,
                 }),
                 recipientEmail: channel === 'email' ? membership?.user?.email || '' : '',
                 recipientWa: channel === 'whatsapp' ? membership?.user?.whatsapp || '' : '',
                 payload: channel === 'email'
-                    ? { subject: `MealMate: ${month} payment reminder`, text, html: `<p>${text}</p>` }
+                    ? {
+                        template: 'payment_reminder',
+                        templateData: {
+                            name: displayName,
+                            groupName: group?.name || 'your mess group',
+                            month,
+                            amountPoisha: target.amountPoisha,
+                            statementUrl: `${process.env.FRONTEND_URL}/groups/${groupId}/statements`,
+                        },
+                    }
                     : { text },
                 state: 'pending',
             });

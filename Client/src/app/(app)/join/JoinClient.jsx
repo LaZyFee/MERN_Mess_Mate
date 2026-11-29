@@ -15,6 +15,7 @@ function JoinForm({ initialCode }) {
   const [code, setCode] = useState(initialCode);
   const [groupId, setGroupId] = useState("");
   const [loading, setLoading] = useState(false);
+  const isGroupCode = /^MM-[A-Z2-9]{6}$/i.test(code.trim());
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -22,13 +23,17 @@ function JoinForm({ initialCode }) {
       showToast({ status: "error", title: t("join.error.emptyCode") });
       return;
     }
-    if (!groupId.trim()) {
+    if (!isGroupCode && !groupId.trim()) {
       showToast({ status: "error", title: t("join.error.emptyGroupId") });
       return;
     }
     setLoading(true);
     try {
-      await groupsApi.joinByCode({ code: code.trim(), groupId: groupId.trim() });
+      if (isGroupCode) {
+        await groupsApi.requestJoinByCode(code.trim());
+      } else {
+        await groupsApi.joinByCode({ code: code.trim(), groupId: groupId.trim() });
+      }
       showToast({
         status: "success",
         title: t("join.success.title"),
@@ -54,13 +59,13 @@ function JoinForm({ initialCode }) {
         isRequired
         value={code}
         onChange={(e) => {
-          setCode(e.target.value.toUpperCase());
+          setCode(e.target.value);
         }}
         placeholder="MM-XXXXXX"
         helperText={t("join.helper.code")}
         autoComplete="off"
       />
-      <Input
+      {!isGroupCode && <Input
         label={t("join.groupId")}
         isRequired
         value={groupId}
@@ -70,7 +75,7 @@ function JoinForm({ initialCode }) {
         placeholder={t("join.placeholder.groupId")}
         helperText={t("join.helper.groupId")}
         autoComplete="off"
-      />
+      />}
       <Button
         type="submit"
         variant="primary"

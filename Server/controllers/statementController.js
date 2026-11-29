@@ -3,6 +3,7 @@ import { finalizeStatement, buildStatementDraft } from '../services/statementSer
 import { getOrCreatePeriod } from '../services/periodService.js';
 import { audit } from '../models/AuditEvent.js';
 import { enqueueNotification } from '../services/outboxWorker.js';
+import { buildStatementWaText, normalizeWaNumber } from '../utils/whatsapp.js';
 
 // Statement endpoints — versioned finalize, supersession history, delivery outbox.
 
@@ -23,18 +24,33 @@ export const finalize = async (req, res, next) => {
         // enqueue individual statement notifications via the outbox (per recipient)
         const { default: Membership } = await import('../models/Membership.js');
         const { default: User } = await import('../models/User.js');
+        const waShares = []; // owner hand-off payload for the in-app WhatsApp composer
         for (const item of statement.items) {
             const membership = await Membership.findById(item.membershipId).lean();
             if (!membership?.user) continue; // placeholders have no delivery target
-            const user = await User.findById(membership.user).select('email whatsapp').lean();
+            const user = await User.findById(membership.user).select('email whatsapp username').lean();
             if (!user) continue;
-            const text = buildStatementText(statement, item);
+            const text = buildStatementWaText({
+                groupName: req.group?.name || 'your mess group',
+                month: statement.month,
+                version: statement.version,
+                item,
+            });
+            waShares.push({
+                membershipId: String(item.membershipId),
+                displayName: item.displayName,
+                whatsapp: normalizeWaNumber(user.whatsapp) || '',
+                status: item.status,
+                amountPoisha: Math.abs(Number(item.closingCredit) || 0),
+                text,
+            });
             if (user.whatsapp) {
                 await enqueueNotification({
                     groupId, statementId: statement._id, membershipId: item.membershipId,
                     userId: user._id, channel: 'whatsapp', purpose: 'statement',
                     recipientWa: user.whatsapp,
                     payload: { text },
+                    dedupeKey: `statement_${statement._id}_${item.membershipId}_whatsapp`,
                 });
             }
             if (user.email) {
@@ -43,33 +59,31 @@ export const finalize = async (req, res, next) => {
                     userId: user._id, channel: 'email', purpose: 'statement',
                     recipientEmail: user.email,
                     payload: {
-                        subject: `MealMate statement — ${statement.month} (v${statement.version})`,
-                        html: `<pre>${text}</pre>`,
+                        template: 'statement',
+                        templateData: {
+                            name: item.displayName || user.username,
+                            groupName: req.group?.name || '',
+                            month: statement.month,
+                            version: statement.version,
+                            item,
+                            statementUrl: `${process.env.FRONTEND_URL}/groups/${groupId}/statements`,
+                        },
                     },
+                    dedupeKey: `statement_${statement._id}_${item.membershipId}_email`,
                 });
             }
         }
 
         await audit({ groupId, actorId: req.user.id, action: 'statement.finalized', targetType: 'statement', targetId: statement._id, after: { version: statement.version, month } });
-        res.status(201).json({ msg: `Statement v${statement.version} finalized; deliveries queued`, statement });
+        res.status(201).json({
+            msg: `Statement v${statement.version} finalized; deliveries queued`,
+            statement,
+            waShares,
+        });
     } catch (err) {
         if (err.status === 409 || err.status === 422) return res.status(err.status).json({ msg: err.message });
         next(err);
     }
-};
-
-const taka = (p) => `৳${(p / 100).toFixed(2)}`;
-const buildStatementText = (statement, item) => {
-    const lines = [
-        `📋 ${statement.month} statement (v${statement.version})`,
-        `Meals: ${item.mealUnits} units × ${statement.mealRate != null ? taka(statement.mealRate) : 'n/a'} = ${taka(item.mealCost)}`,
-        `Other charges: ${taka(item.otherCost)}`,
-        `Total charge: ${taka(item.totalCharge)}`,
-        `Contributions: ${taka(item.contributions)} | Personal payments: ${taka(item.personalPayments)}`,
-        `Opening balance: ${taka(item.openingCredit)}`,
-        `Closing: ${item.closingCredit >= 0 ? `you receive ${taka(item.closingCredit)}` : `you owe ${taka(-item.closingCredit)}`}`,
-    ];
-    return lines.join('\n');
 };
 
 /** GET /api/groups/:groupId/statements/:month — version history */

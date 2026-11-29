@@ -248,8 +248,7 @@ export default function GroupShell({ initialGroup, initialMemberships = [], grou
     const href = base + path;
     const isActive = activeTab === key;
     const translated = tabLabel(t, key, label);
-    const common = {
-      key,
+    const rest = {
       href,
       "data-active": isActive,
       "aria-current": isActive ? "page" : undefined,
@@ -262,7 +261,8 @@ export default function GroupShell({ initialGroup, initialMemberships = [], grou
     if (variant === "grid") {
       return (
         <Link
-          {...common}
+          key={key}
+          {...rest}
           className={`flex min-h-11 items-center gap-2 rounded-xl px-3 text-[13px] font-semibold no-underline transition-colors ${
             isActive ? "bg-(--pale) text-(--p)" : "text-(--ts) hover:bg-(--bgm)"
           }`}
@@ -275,7 +275,8 @@ export default function GroupShell({ initialGroup, initialMemberships = [], grou
 
     return (
       <Link
-        {...common}
+        key={key}
+        {...rest}
         ref={(node) => {
           if (node) tabsRef.current.set(key, node);
           else tabsRef.current.delete(key);
@@ -307,7 +308,7 @@ export default function GroupShell({ initialGroup, initialMemberships = [], grou
     <GroupContext.Provider value={{ group, groupId, memberships, reload, canManage, myRole: resolvedRole }}>
       <div className="min-h-[100dvh] min-w-0 bg-(--bg) pb-4">
         {/* ── Sticky group header ─────────────────────────────── */}
-        <header className="sticky top-0 z-30 border-b border-(--bd) bg-(--bgs)/95 backdrop-blur-xl supports-[backdrop-filter]:bg-(--bgs)/80">
+        <header className="sticky top-0 z-30  bg-(--bgs)/95 backdrop-blur-xl supports-[backdrop-filter]:bg-(--bgs)/80">
           <div className="mx-auto flex min-w-0 max-w-6xl items-center gap-2 px-3 pt-2 sm:px-5 sm:pt-2.5">
             <Link
               href="/dashboard"

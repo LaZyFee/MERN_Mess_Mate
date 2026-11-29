@@ -8,6 +8,7 @@ export const groupsApi = {
   createGroup: (body) => apiClient.post("/messgroups/create", body),
   joinRequest: (groupId) => apiClient.post(`/messgroups/join-request/${groupId}`),
   joinByCode: (body) => apiClient.post("/invite/join-by-code", body),
+  requestJoinByCode: (code) => apiClient.post("/messgroups/join-by-code", { code }),
   getInviteCode: (groupId) => apiClient.get(`/invite/codes/${groupId}`),
   createInviteCode: (body) => apiClient.post("/invite/codes", body),
   getGroupCode: (groupId) => apiClient.get(`/messgroups/code/${groupId}`),

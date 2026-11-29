@@ -8,9 +8,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LuCircleCheck, LuCircleAlert, LuLoaderCircle } from "react-icons/lu";
 import Card from "@/components/shared/Card";
+import { useT } from "@/lib/i18n/LangProvider";
 import { supportApi } from "@/lib/api/platform";
 
 export default function SupportActionClient({ token }) {
+  const t = useT();
   const [state, setState] = useState({ status: "loading", message: "" });
 
   useEffect(() => {
@@ -18,12 +20,12 @@ export default function SupportActionClient({ token }) {
     (async () => {
       try {
         const data = await supportApi.publicAction(token);
-        if (!cancelled) setState({ status: "done", message: data?.msg || "Action completed. Thank you." });
+        if (!cancelled) setState({ status: "done", message: data?.msg || t("supportAction.completed") });
       } catch (ex) {
         if (!cancelled) {
           setState({
             status: "error",
-            message: ex?.data?.msg || "This action link is invalid or has expired.",
+            message: ex?.data?.msg || t("supportAction.invalidLink"),
           });
         }
       }
@@ -39,7 +41,7 @@ export default function SupportActionClient({ token }) {
         {state.status === "loading" ? (
           <>
             <LuLoaderCircle size={26} className="mx-auto mb-3 animate-spin text-(--p)" />
-            <p className="text-sm font-semibold text-(--tp)">Processing your action…</p>
+            <p className="text-sm font-semibold text-(--tp)">{t("supportAction.processing")}</p>
           </>
         ) : state.status === "done" ? (
           <>
@@ -53,7 +55,7 @@ export default function SupportActionClient({ token }) {
           </>
         )}
         <Link href="/support" className="mt-4 inline-flex min-h-11 items-center text-xs font-bold text-(--p) no-underline">
-          Go to support
+          {t("supportAction.goToSupport")}
         </Link>
       </Card>
     </div>

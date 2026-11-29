@@ -1,5 +1,6 @@
 import NotificationOutbox from '../models/NotificationOutbox.js';
-import { sendMail } from '../utils/mailer.js';
+import { workersEnabled } from '../config/runtime.js';
+import { isMailConfigured, sendMail, renderMail } from '../utils/mailer.js';
 import { sendWaDirect, sendWaTemplate } from '../utils/whatsapp.js';
 
 // Outbox worker — drains pending notifications after commit. Runs on an
@@ -7,7 +8,6 @@ import { sendWaDirect, sendWaTemplate } from '../utils/whatsapp.js';
 // provider timeouts leave the message pending for retry; dedupe keys prevent
 // duplicate batches.
 
-const isMailConfigured = () => Boolean(process.env.SMTP_HOST);
 const isWaConfigured = () => Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID);
 
 const LEASE_MS = Number(process.env.OUTBOX_LEASE_MS || 2 * 60 * 1000);
@@ -51,18 +51,40 @@ const leaseBatch = async (limit = 10) => {
     return leased;
 };
 
+const PURPOSE_TEMPLATE = {
+    statement: 'statement',
+    reminder: 'payment_reminder',
+    deadline_reminder: 'deadline_reminder',
+    group_invite: 'group_invite',
+    security_notice: 'security_notice',
+};
+
+/**
+ * Email body for an outbox row. Rows may either carry the template kind + data
+ * (`payload.template` / `payload.templateData`) or legacy pre-rendered HTML.
+ */
+const renderOutboxEmail = (message) => {
+    const p = message.payload || {};
+    const kind = p.template || PURPOSE_TEMPLATE[String(message.purpose || '').split('_resend')[0]];
+    if (kind && (p.templateData || !p.html)) {
+        return renderMail(kind, { name: p.name, ...p.templateData });
+    }
+    return {
+        subject: p.subject || 'MealMate statement',
+        html: p.html || renderMail('generic', { message: p.text }).html,
+        text: p.text,
+    };
+};
+
 const deliver = async (message) => {
     if (message.channel === 'email') {
         if (!isMailConfigured()) {
-            await NotificationOutbox.findByIdAndUpdate(message._id, { state: 'not_configured', lastError: 'SMTP not configured' });
+            await NotificationOutbox.findByIdAndUpdate(message._id, { state: 'not_configured', lastError: 'Email provider not configured' });
             return;
         }
         try {
-            await sendMail({
-                to: message.recipientEmail,
-                subject: message.payload?.subject || 'MealMate statement',
-                html: message.payload?.html || '<p>Your MealMate statement is ready.</p>',
-            });
+            const { subject, html, text } = renderOutboxEmail(message);
+            await sendMail({ to: message.recipientEmail, subject, html, text });
             await NotificationOutbox.findByIdAndUpdate(message._id, {
                 state: 'sent', processedAt: new Date(), lastError: '',
             });
@@ -130,6 +152,13 @@ let timer = null;
 
 export const startOutboxWorker = (intervalMs = 30 * 1000) => {
     if (timer) return;
+    // Serverless / API-only hosts must not run the delivery loop (see config/runtime.js).
+    // The worker itself (leaseBatch/deliver/enqueueNotification) stays fully functional
+    // and outbox rows are still written by the API — they are just not drained here.
+    if (!workersEnabled()) {
+        console.log('[outboxWorker] not started (WORKERS_MODE=api or workers disabled)');
+        return;
+    }
     timer = setInterval(async () => {
         try {
             const batch = await leaseBatch();

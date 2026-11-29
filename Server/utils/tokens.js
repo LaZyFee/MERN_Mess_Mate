@@ -55,10 +55,47 @@ export const getCookie = (req, name) => {
     return match ? decodeURIComponent(match[1]) : null;
 };
 
+/**
+ * SameSite policy for auth cookies.
+ *
+ * Production used to be unconditionally `Strict`. That silently broke the
+ * documented deployment where the browser talks to a different origin than the
+ * API (Next.js on Vercel → its BFF proxy → API on Vercel): those requests are
+ * cross-site, and `Strict` makes the browser withhold the cookie.
+ *
+ *   • Single-origin production (API and frontend on the same site) → `Strict`
+ *   • Cross-origin production (different registrable domains, e.g. two
+ *     *.vercel.app projects) → `None` (+ `Secure`, always added for prod)
+ *   • Development → `Lax` (works over plain http://localhost)
+ *
+ * The API's own domain comes from API_PUBLIC_URL (set it to the Vercel API
+ * URL). If it is unknown, we cannot prove same-site, so we fall back to `None`.
+ * Set COOKIE_SAMESITE=none|strict|lax to override explicitly.
+ */
+export const cookieSameSite = (isProd = process.env.NODE_ENV === 'production') => {
+    const override = String(process.env.COOKIE_SAMESITE || '').toLowerCase();
+    if (['none', 'strict', 'lax'].includes(override)) {
+        return override.charAt(0).toUpperCase() + override.slice(1);
+    }
+    if (!isProd) return 'Lax';
+    if (!process.env.API_PUBLIC_URL) return 'None';
+    // Same site when the frontend lives under the API's registrable domain.
+    // (`*.vercel.app` is a public suffix, so two Vercel projects are cross-site.)
+    const frontend = (process.env.FRONTEND_URL || '').split(',')[0].trim();
+    try {
+        const feHost = new URL(frontend).hostname;
+        const apiHost = new URL(process.env.API_PUBLIC_URL).hostname;
+        const siteOf = (h) => h.split('.').slice(-2).join('.');
+        return siteOf(feHost) === siteOf(apiHost) ? 'Strict' : 'None';
+    } catch {
+        return 'None'; // unknown → require Secure; cross-site safe
+    }
+};
+
 export const setRefreshTokenCookie = (res, token) => {
     const isProd = process.env.NODE_ENV === 'production';
     const maxAge = REFRESH_TTL_DAYS * 24 * 60 * 60; // seconds
-    const sameSite = isProd ? 'Strict' : 'Lax';
+    const sameSite = cookieSameSite(isProd);
     const flags = [
         `refreshToken=${encodeURIComponent(token)}`,
         'HttpOnly',
@@ -78,7 +115,7 @@ export const clearRefreshTokenCookie = (res, path = '/api/users') => {
         'Path=' + path,
         'Max-Age=0',
         'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
-        `SameSite=${isProd ? 'Strict' : 'Lax'}`,
+        `SameSite=${cookieSameSite(isProd)}`,
     ];
     if (isProd) flags.push('Secure');
     res.append('Set-Cookie', flags.join('; '));
@@ -87,7 +124,7 @@ export const clearRefreshTokenCookie = (res, path = '/api/users') => {
 // ---- Access token cookie (mm_at) ----
 export const setAccessTokenCookie = (res, token) => {
     const isProd = process.env.NODE_ENV === 'production';
-    const sameSite = isProd ? 'Strict' : 'Lax';
+    const sameSite = cookieSameSite(isProd);
     const maxAge = 60 * 60; // 1 hour
     const flags = [
         'mm_at=' + encodeURIComponent(token),
@@ -102,7 +139,7 @@ export const setAccessTokenCookie = (res, token) => {
 
 export const clearAccessTokenCookie = (res) => {
     const isProd = process.env.NODE_ENV === 'production';
-    const sameSite = isProd ? 'Strict' : 'Lax';
+    const sameSite = cookieSameSite(isProd);
     const flags = [
         'mm_at=',
         'HttpOnly',
@@ -120,7 +157,7 @@ export const clearAccessTokenCookie = (res) => {
 // Call with pathOverride='/api' or '/' to cover BFF proxy routes.
 export const setRefreshTokenCookieWide = (res, token, pathOverride = '/api') => {
     const isProd = process.env.NODE_ENV === 'production';
-    const sameSite = isProd ? 'Strict' : 'Lax';
+    const sameSite = cookieSameSite(isProd);
     const maxAge = REFRESH_TTL_DAYS * 24 * 60 * 60;
     const flags = [
         'refreshToken=' + encodeURIComponent(token),

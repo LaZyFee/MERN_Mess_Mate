@@ -21,6 +21,11 @@ export const notificationsApi = {
       method: "POST",
       body: { statementId: statementId || undefined },
     }),
+  /** Owner hand-off: per-member WhatsApp bill text + wa.me link (frozen statement). */
+  shareTexts: (groupId, statementId) =>
+    apiClient.get(
+      `/notifications/groups/${groupId}/notifications/whatsapp-share?statementId=${encodeURIComponent(statementId)}`,
+    ),
   setWhatsappConsent: (whatsappConsent) =>
     apiClient.put("/notifications/whatsapp/consent", { whatsappConsent }),
 };

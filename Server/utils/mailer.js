@@ -1,8 +1,17 @@
 import nodemailer from 'nodemailer';
+import {
+    renderEmail,
+    verifyEmailTemplate,
+    passwordResetTemplate,
+    groupInviteTemplate,
+    statementTemplate,
+    paymentReminderTemplate,
+    deadlineReminderTemplate,
+    genericTemplate,
+    securityNoticeTemplate,
+} from './emailTemplates.js';
 
-// SMTP credentials from .env: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS
-// For dev, mailtrap.io or Gmail app-password work fine.
-const transporter = nodemailer.createTransport({
+const createSmtpTransport = () => nodemailer.createTransport({
     host: process.env.SMTP_HOST,
     port: Number(process.env.SMTP_PORT || 587),
     secure: Number(process.env.SMTP_PORT) === 465,
@@ -11,52 +20,97 @@ const transporter = nodemailer.createTransport({
         : undefined,
 });
 
-const from = process.env.MAIL_FROM || 'MealMate <no-reply@mealmate.app>';
+let transporter;
+export const isMailConfigured = () => Boolean(process.env.BREVO_API_KEY || process.env.SMTP_HOST);
 
-export const sendMail = async ({ to, subject, html }) => {
+const FROM_NAME = () => process.env.BREVO_SENDER_NAME || 'MealMate';
+const REPLY_TO = () => process.env.MAIL_REPLY_TO || process.env.BREVO_SENDER_EMAIL || '';
+
+/**
+ * Send one transactional email.
+ * `html` should come from emailTemplates.js; pass the matching `text` too so
+ * clients that block HTML still get a readable message.
+ */
+export const sendMail = async ({ to, subject, html, text }) => {
+    const plain = text || String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (process.env.BREVO_API_KEY) {
+        const email = process.env.BREVO_SENDER_EMAIL;
+        if (!email || !/^[^\s<>@]+@[^\s<>@]+$/.test(email)) {
+            throw new Error('Set BREVO_SENDER_EMAIL to the verified sender address.');
+        }
+        const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+            method: 'POST',
+            headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                sender: { email, name: FROM_NAME() },
+                to: [{ email: to }],
+                subject,
+                htmlContent: html,
+                textContent: plain,
+                ...(REPLY_TO() ? { replyTo: { email: REPLY_TO() } } : {}),
+            }),
+            signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) throw new Error(`Brevo rejected the email (HTTP ${response.status})`);
+        return true;
+    }
     if (!process.env.SMTP_HOST) {
         console.warn('[mailer] SMTP not configured — skipping email:', subject);
         return false;
     }
-    await transporter.sendMail({ from, to, subject, html });
+    transporter ??= createSmtpTransport();
+    const from = process.env.MAIL_FROM || 'MealMate <no-reply@mealmate.app>';
+    await transporter.sendMail({
+        from, to, subject, html, text: plain,
+        ...(REPLY_TO() ? { replyTo: REPLY_TO() } : {}),
+    });
     return true;
 };
 
-const resetTemplate = (name, resetUrl) => `
-  <h2>MealMate — Password Reset</h2>
-  <p>Hi ${name || 'there'},</p>
-  <p>You requested a password reset. Click the link below (valid for 15 minutes):</p>
-  <p><a href="${resetUrl}">Reset your password</a></p>
-  <p>If you didn't request this, you can safely ignore this email.</p>`;
+/**
+ * Build the { subject, html, text } payload for an outbox row (no send).
+ * Outbox delivery calls sendMail with these fields.
+ */
+export const renderMail = (kind, data = {}) => {
+    const builders = {
+        statement: statementTemplate,
+        payment_reminder: paymentReminderTemplate,
+        deadline_reminder: deadlineReminderTemplate,
+        group_invite: groupInviteTemplate,
+        verify_email: verifyEmailTemplate,
+        password_reset: passwordResetTemplate,
+        security_notice: securityNoticeTemplate,
+        generic: genericTemplate,
+    };
+    const build = builders[kind] || genericTemplate;
+    return build(data);
+};
 
-const verifyTemplate = (name, verifyUrl) => `
-  <h2>MealMate — Verify your email</h2>
-  <p>Hi ${name || 'there'},</p>
-  <p>Please confirm your email address:</p>
-  <p><a href="${verifyUrl}">Verify my email</a></p>`;
+export { renderEmail };
 
-const inviteTemplate = (groupName, inviterName, joinUrl) => `
-  <h2>You've been invited to "${groupName}" on MealMate</h2>
-  <p>${inviterName} invited you to join their mess group.</p>
-  <p><a href="${joinUrl}">Join the group</a></p>`;
-
-export const sendPasswordResetEmail = (user, token) =>
-    sendMail({
-        to: user.email,
-        subject: 'MealMate — Reset your password',
-        html: resetTemplate(user.username, `${process.env.FRONTEND_URL}/reset-password?token=${token}`),
+export const sendPasswordResetEmail = (user, token) => {
+    const { subject, html, text } = passwordResetTemplate({
+        name: user.username,
+        resetUrl: `${process.env.FRONTEND_URL}/reset-password?token=${token}`,
+        expiresMinutes: 15,
     });
+    return sendMail({ to: user.email, subject, html, text });
+};
 
-export const sendVerificationEmail = (user, token) =>
-    sendMail({
-        to: user.email,
-        subject: 'MealMate — Verify your email',
-        html: verifyTemplate(user.username, `${process.env.FRONTEND_URL}/verify-email?token=${token}`),
+export const sendVerificationEmail = (user, token) => {
+    const { subject, html, text } = verifyEmailTemplate({
+        name: user.username,
+        verifyUrl: `${process.env.FRONTEND_URL}/verify-email/${encodeURIComponent(token)}`,
     });
+    return sendMail({ to: user.email, subject, html, text });
+};
 
-export const sendGroupInviteEmail = (email, groupName, inviterName, code) =>
-    sendMail({
-        to: email,
-        subject: `MealMate — Invitation to join "${groupName}"`,
-        html: inviteTemplate(groupName, inviterName, `${process.env.FRONTEND_URL}/join?code=${code}`),
+export const sendGroupInviteEmail = (email, groupName, inviterName, code) => {
+    const { subject, html, text } = groupInviteTemplate({
+        groupName,
+        inviterName,
+        code,
+        joinUrl: `${process.env.FRONTEND_URL}/join?code=${code}`,
     });
+    return sendMail({ to: email, subject, html, text });
+};

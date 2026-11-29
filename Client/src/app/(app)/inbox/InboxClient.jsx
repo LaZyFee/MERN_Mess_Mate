@@ -96,7 +96,7 @@ export default function InboxClient({ initialNotifications = [], initialNextCurs
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-6 sm:px-6 sm:py-9">
       <div className="rounded-3xl bg-(--brand-bg) p-5 text-(--brand-fg) sm:p-8">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 text-sm font-semibold text-(--brand-on)"><LuBell size={17} />MealMate inbox</p>
+          <p className="flex items-center gap-2 text-sm font-semibold text-(--brand-on)"><LuBell size={17} />{t("inbox.title")}</p>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">{t("inbox.title")}</h1>
           <p className="mt-2 text-sm text-(--brand-mute)">{t("inbox.summary", { unread: n(unread), loaded: n(items.length) })}</p>
         </div>

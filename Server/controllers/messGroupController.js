@@ -421,7 +421,7 @@ export const removeMember = async (req, res, next) => {
         next(err);
     }
 };
-// ---------- Invite by email (admin only, uses Nodemailer) ----------
+// ---------- Invite by email (admin only) ----------
 export const inviteByEmail = async (req, res, next) => {
     try {
         const { email } = req.body;
@@ -430,7 +430,8 @@ export const inviteByEmail = async (req, res, next) => {
         }
         const group = req.group; // loaded by requireGroupRole
         await group.populate('admin', 'username');
-        await sendGroupInviteEmail(email, group.name, group.admin.username, group.code);
+        const sent = await sendGroupInviteEmail(email, group.name, group.admin.username, group.code);
+        if (!sent) return res.status(503).json({ msg: 'Email delivery is unavailable' });
         res.json({ msg: 'Invitation sent' });
     } catch (err) {
         next(err);

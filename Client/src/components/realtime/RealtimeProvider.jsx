@@ -27,7 +27,12 @@ const GROUP_EVENTS = [
 
 const USER_EVENTS = ["inbox-new"];
 
-const SOCKET_URL = undefined;
+// Realtime is served by the long-running backend (Server/index.js), which is
+// currently NOT hosted — the Vercel API is serverless and cannot hold a
+// WebSocket server. Without an explicit URL the socket.io client would default
+// to the app origin and hammer the BFF proxy with endless /socket.io polling.
+// So: only connect when explicitly configured. See Server/VERCEL_DEPLOYMENT.md.
+const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || undefined;
 
 function broadcast(event, payload) {
   try {
@@ -45,6 +50,7 @@ export default function RealtimeProvider() {
 
   // Connect once per authenticated session.
   useEffect(() => {
+    if (!SOCKET_URL) return undefined; // realtime host not configured — stay offline
     const socket = io(SOCKET_URL, {
       withCredentials: true,
       transports: ["websocket", "polling"],

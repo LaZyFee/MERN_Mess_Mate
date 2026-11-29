@@ -18,27 +18,29 @@ import TurnstileWidget, { hasTurnstile } from "@/components/shared/TurnstileWidg
 import { useToast } from "@/components/shared/ToastProvider";
 import { supportApi } from "@/lib/api/platform";
 import { formatDay } from "@/lib/utils/format";
+import { useT } from "@/lib/i18n/LangProvider";
 
 export const TICKET_CATEGORIES = [
-  { value: "account", label: "Account" },
-  { value: "bug", label: "Bug" },
-  { value: "billing_dispute", label: "Billing / dispute" },
-  { value: "feature", label: "Feature request" },
-  { value: "group_access", label: "Group access" },
-  { value: "appeal", label: "Appeal" },
-  { value: "other", label: "Other" },
+  { value: "account", labelKey: "support.account" },
+  { value: "bug", labelKey: "support.bug" },
+  { value: "billing_dispute", labelKey: "support.billing_dispute" },
+  { value: "feature", labelKey: "support.feature" },
+  { value: "group_access", labelKey: "support.group_access" },
+  { value: "appeal", labelKey: "support.appeal" },
+  { value: "other", labelKey: "support.other" },
 ];
 
 const STATUS_FILTERS = [
-  { value: "", label: "All" },
-  { value: "open", label: "Open" },
-  { value: "answered", label: "Answered" },
-  { value: "awaiting_admin", label: "Awaiting admin" },
-  { value: "resolved", label: "Resolved" },
-  { value: "closed", label: "Closed" },
+  { value: "", labelKey: "support.all" },
+  { value: "open", labelKey: "status.open" },
+  { value: "answered", labelKey: "status.answered" },
+  { value: "awaiting_admin", labelKey: "support.awaiting_admin" },
+  { value: "resolved", labelKey: "status.resolved" },
+  { value: "closed", labelKey: "status.closed" },
 ];
 
 function NewTicketModal({ isOpen, onClose, groups, onCreated }) {
+  const t = useT();
   const { showToast } = useToast();
   const [form, setForm] = useState({ category: "other", subject: "", body: "", groupId: "", attachContext: false });
   const [captchaToken, setCaptchaToken] = useState("");
@@ -46,7 +48,7 @@ function NewTicketModal({ isOpen, onClose, groups, onCreated }) {
 
   const submit = async () => {
     if (form.subject.trim().length < 3 || form.body.trim().length < 10) {
-      showToast({ status: "warning", title: "Add a subject (3+) and a message (10+ chars)" });
+      showToast({ status: "warning", title: t("support.subjectBodyMin") });
       return;
     }
     setSaving(true);
@@ -59,13 +61,13 @@ function NewTicketModal({ isOpen, onClose, groups, onCreated }) {
         attachContext: form.attachContext && Boolean(form.groupId),
         captchaToken: captchaToken || undefined,
       });
-      showToast({ status: "success", title: `Ticket ${res?.ticket?.ticketNo || ""} created` });
+      showToast({ status: "success", title: `Ticket ${res?.ticket?.ticketNo || ""} ${t("support.created")}` });
       setForm({ category: "other", subject: "", body: "", groupId: "", attachContext: false });
       setCaptchaToken("");
       onCreated?.();
       onClose();
     } catch (ex) {
-      showToast({ status: "error", title: "Could not create ticket", description: ex?.data?.msg || ex?.message });
+      showToast({ status: "error", title: t("support.createErrorTitle"), description: ex?.data?.msg || ex?.message });
     } finally {
       setSaving(false);
     }
@@ -75,25 +77,25 @@ function NewTicketModal({ isOpen, onClose, groups, onCreated }) {
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      header="New support ticket"
+      header={t("support.newTicket")}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose} isDisabled={saving}>Cancel</Button>
-          <Button variant="primary" onClick={submit} isLoading={saving} isDisabled={saving || (hasTurnstile() && !captchaToken)}>Create ticket</Button>
+          <Button variant="outline" onClick={onClose} isDisabled={saving}>{t("shell.cancel")}</Button>
+          <Button variant="primary" onClick={submit} isLoading={saving} isDisabled={saving || (hasTurnstile() && !captchaToken)}>{t("support.createTicket")}</Button>
         </div>
       }
     >
       <div className="space-y-3">
-        <Select size="lg" label="Category" options={TICKET_CATEGORIES} value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))} />
-        <Input size="lg" label="Subject" isRequired value={form.subject} maxLength={120} onChange={(e) => setForm((f) => ({ ...f, subject: e.target.value }))} />
-        <Textarea label="What happened?" rows={5} value={form.body} maxLength={2000} onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))} />
+        <Select size="lg" label={t("support.category")} options={TICKET_CATEGORIES.map((o) => ({ value: o.value, label: t(o.labelKey) }))} value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))} />
+        <Input size="lg" label={t("support.subject")} isRequired value={form.subject} maxLength={120} onChange={(e) => setForm((f) => ({ ...f, subject: e.target.value }))} />
+        <Textarea label={t("support.whatHappened")} rows={5} value={form.body} maxLength={2000} onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))} />
         <TurnstileWidget onToken={setCaptchaToken} isRequired={hasTurnstile()} />
         {groups.length > 0 && (
           <>
             <Select
               size="lg"
-              label="Related group (optional)"
-              options={[{ value: "", label: "None" }, ...groups.map((g) => ({ value: g._id, label: g.name }))]}
+              label={t("support.relatedGroup")}
+              options={[{ value: "", label: t("support.none") }, ...groups.map((g) => ({ value: g._id, label: g.name }))]}
               value={form.groupId}
               onChange={(e) => setForm((f) => ({ ...f, groupId: e.target.value }))}
             />
@@ -104,7 +106,7 @@ function NewTicketModal({ isOpen, onClose, groups, onCreated }) {
                 checked={form.attachContext}
                 onChange={(e) => setForm((f) => ({ ...f, attachContext: e.target.checked }))}
               />
-              Attach my role &amp; membership dates for that group
+              {t("support.attachContext")}
             </label>
           </>
         )}
@@ -114,6 +116,7 @@ function NewTicketModal({ isOpen, onClose, groups, onCreated }) {
 }
 
 export default function SupportClient({ initialTickets = [], initialHasMore = false, initialCursor = null, groups = [] }) {
+  const t = useT();
   const { showToast } = useToast();
   const [tickets, setTickets] = useState(initialTickets || []);
   const [cursor, setCursor] = useState(initialCursor);
@@ -131,7 +134,7 @@ export default function SupportClient({ initialTickets = [], initialHasMore = fa
       setCursor(data?.nextCursor || null);
       setHasMore(Boolean(data?.hasMore));
     } catch (ex) {
-      showToast({ status: "error", title: "Could not load tickets", description: ex?.data?.msg || ex?.message });
+      showToast({ status: "error", title: t("support.loadErrorTitle"), description: ex?.data?.msg || ex?.message });
     } finally {
       setLoading(false);
     }
@@ -140,10 +143,12 @@ export default function SupportClient({ initialTickets = [], initialHasMore = fa
   return (
     <div className="flex flex-col gap-4 px-4 py-6 sm:px-6 sm:py-9">
       <div className="mt-5 flex items-center gap-2">
-        <Button size="sm" variant="outline" isRound ariaLabel="Refresh" isLoading={loading} onClick={() => load()}>
-          Refresh <LuRefreshCw size={15} />
+        <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={() => load()}>
+          {t("shell.refresh")} <LuRefreshCw size={15} />
         </Button>
-        <Button variant="primary" size="sm" leftIcon={<LuPlus size={14} />} onClick={() => setCreating(true)}>New ticket</Button>
+        <Button variant="primary" size="sm" leftIcon={<LuPlus size={14} />} onClick={() => setCreating(true)}>
+          {t("support.newTicket")}
+        </Button>
       </div>
 
       <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
@@ -160,7 +165,7 @@ export default function SupportClient({ initialTickets = [], initialHasMore = fa
             aria-pressed={status === option.value}
             className="!h-11 shrink-0 !rounded-xl !px-4"
           >
-            {option.label}
+            {t(option.labelKey)}
           </Button>
         ))}
       </div>
@@ -173,9 +178,11 @@ export default function SupportClient({ initialTickets = [], initialHasMore = fa
       ) : tickets.length === 0 ? (
         <Card padding="lg" variant="outlined" className="text-center">
           <LuTicket size={26} className="mx-auto mb-2 text-(--tl)" />
-          <p className="text-sm font-semibold text-(--tp)">No tickets yet</p>
-          <p className="mt-1 text-xs text-(--tm)">Open a ticket if something looks wrong with your meals, money or account.</p>
-          <Button variant="primary" className="mt-3" size="sm" onClick={() => setCreating(true)} leftIcon={<LuPlus size={14} />}>New ticket</Button>
+          <p className="text-sm font-semibold text-(--tp)">{t("support.noTicketsTitle")}</p>
+          <p className="mt-1 text-xs text-(--tm)">{t("support.noTicketsDesc")}</p>
+          <Button variant="primary" className="mt-3" size="sm" onClick={() => setCreating(true)} leftIcon={<LuPlus size={14} />}>
+            {t("support.newTicket")}
+          </Button>
         </Card>
       ) : (
         <ul className="list-none space-y-2">
@@ -201,7 +208,9 @@ export default function SupportClient({ initialTickets = [], initialHasMore = fa
       )}
 
       {hasMore && (
-        <Button variant="outline" isFullWidth isLoading={loading} onClick={() => load(status, cursor)}>Load more</Button>
+        <Button variant="outline" isFullWidth isLoading={loading} onClick={() => load(status, cursor)}>
+          {t("shell.loadMore")}
+        </Button>
       )}
 
       <NewTicketModal

@@ -13,15 +13,55 @@ import crypto from 'crypto';
 
 export const normalizeWaNumber = (raw) => {
     if (!raw) return null;
-    const digits = String(raw).replace(/[^\d]/g, '');
+    let digits = String(raw).replace(/[^\d]/g, '');
+    // Local Bangladeshi format '01712345678' → '8801712345678' (full international numbers are kept).
+    if (/^0\d{10}$/.test(digits)) digits = `880${digits.slice(1)}`;
     if (digits.length < 10 || digits.length > 15) return null;
-    return digits; // wa.me / Meta Cloud API expects country-code digits without '+'
+    return digits;
 };
 
 export const buildWaLink = (waNumber, message) => {
     const num = normalizeWaNumber(waNumber);
     if (!num) return null;
     return `https://wa.me/${num}?text=${encodeURIComponent(message)}`;
+};
+
+/**
+ * Member bill text for the owner's personal WhatsApp (wa.me hand-off).
+ *
+ * Built ONLY from the frozen statement snapshot (never recomputed, never the
+ * outbox picker/staff-phone substitution), so what the owner forwards is
+ * exactly the finalized statement — it must still be right if he sends it days
+ * or weeks later. WhatsApp markup: *bold*, _italic_ (no HTML).
+ * Keep the field list in sync with Client/src/lib/utils/waMessage.js.
+ */
+export const buildStatementWaText = ({ groupName = 'your mess group', month, version, item = {} }) => {
+    const taka = (p) => `৳${(Math.round(Number(p) || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const closing = Number(item.closingCredit) || 0;
+    const monthName = (() => {
+        const m = /^(\d{4})-(\d{2})$/.exec(String(month || ''));
+        if (!m) return String(month || '');
+        const names = ['January', 'February', 'March', 'April', 'May', 'June',
+            'July', 'August', 'September', 'October', 'November', 'December'];
+        return `${names[Number(m[2]) - 1] || m[2]} ${m[1]}`;
+    })();
+
+    const lines = [
+        `📋 *${groupName}* — ${monthName} bill`,
+        `Hi ${item.displayName || 'there'}, your final statement is ready.` + (version > 1 ? ` _(version ${version})_` : ''),
+        '',
+        `🍽 Meals: ${Number(item.mealUnits) || 0} units → ${taka(item.mealCost)}`,
+        `🧾 Other charges: ${taka(item.otherCost)}`,
+        `📊 Total charge: *${taka(item.totalCharge)}*`,
+        `💳 Paid / contributed: ${taka(item.contributions)}`,
+    ];
+    if (Number(item.personalPayments)) lines.push(`🤝 Paid to suppliers: ${taka(item.personalPayments)}`);
+    lines.push('');
+    if (closing < 0) lines.push(`🔴 You owe: *${taka(-closing)}*`);
+    else if (closing > 0) lines.push(`🟢 You receive: *${taka(closing)}*`);
+    else lines.push('✅ All settled — nothing due');
+    lines.push('', 'Please settle with the treasurer. — sent via MealMate');
+    return lines.join('\n');
 };
 
 export const buildMemberSummaryMessage = ({ groupName, username, month, mealRate, totalMeals, mealCost, otherCost, totalDue, amountPaid, balance, note }) => {

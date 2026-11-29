@@ -157,6 +157,7 @@ function NoteCard({ groupId, note, canManage, onChanged }) {
 }
 
 export default function NoticeBoardClient({ groupId, initialNotes = [], canManage = false, memberships = [] }) {
+  const t = useT();
   const { showToast } = useToast();
   const [notes, setNotes] = useState(initialNotes || []);
   const [loading, setLoading] = useState(false);
@@ -170,7 +171,7 @@ export default function NoticeBoardClient({ groupId, initialNotes = [], canManag
       const data = await routinesApi.notes(groupId);
       setNotes(data?.notes || []);
     } catch (ex) {
-      showToast({ status: "error", title: "Could not load notices", description: ex?.data?.msg || ex?.message });
+      showToast({ status: "error", title: t("notice.couldNotLoad"), description: ex?.data?.msg || ex?.message });
     } finally {
       setLoading(false);
     }
@@ -184,7 +185,7 @@ export default function NoticeBoardClient({ groupId, initialNotes = [], canManag
 
   const create = async () => {
     if (!form.title.trim()) {
-      showToast({ status: "warning", title: "Add a title" });
+      showToast({ status: "warning", title: t("notice.addTitle") });
       return;
     }
     setSaving(true);
@@ -196,12 +197,12 @@ export default function NoticeBoardClient({ groupId, initialNotes = [], canManag
         pinned: form.pinned,
         audience: { type: form.audience },
       });
-      showToast({ status: "success", title: "Notice published" });
+      showToast({ status: "success", title: t("notice.published") });
       setOpen(false);
       setForm({ kind: "note", title: "", body: "", pinned: false, audience: "all" });
       load();
     } catch (ex) {
-      showToast({ status: "error", title: "Could not publish", description: ex?.data?.msg || ex?.message });
+      showToast({ status: "error", title: t("notice.couldNotPublish"), description: ex?.data?.msg || ex?.message });
     } finally {
       setSaving(false);
     }
@@ -213,15 +214,15 @@ export default function NoticeBoardClient({ groupId, initialNotes = [], canManag
     <>
       <SectionCard
         icon={LuStickyNote}
-        title="Notice board"
+        title={t("notice.title")}
         subtitle={`${visible.length}`}
         actions={
           <>
-            <Button size="sm" variant="ghost" isRound ariaLabel="Refresh" isLoading={loading} onClick={load}>
+            <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load}>
               <LuRefreshCw size={14} />
             </Button>
             <Button variant="primary" size="sm" className="rounded-full" leftIcon={<LuPlus size={13} />} onClick={() => setOpen(true)}>
-              New
+              {t("notice.new")}
             </Button>
           </>
         }
@@ -233,7 +234,7 @@ export default function NoticeBoardClient({ groupId, initialNotes = [], canManag
             <Skeleton variant="rect" height={80} className="rounded-2xl" />
           </div>
         ) : visible.length === 0 ? (
-          <EmptyState icon={LuMegaphone} title="No notices yet" body="Post an announcement, an alert or a hand-over for the house." />
+          <EmptyState icon={LuMegaphone} title={t("notice.noNoticesTitle")} body={t("notice.noNoticesDesc")} />
         ) : (
           visible.map((note) => (
             <NoteCard key={note._id} groupId={groupId} note={note} canManage={canManage} onChanged={load} />
@@ -244,29 +245,29 @@ export default function NoticeBoardClient({ groupId, initialNotes = [], canManag
       <Modal
         isOpen={open}
         onClose={() => setOpen(false)}
-        header="New notice"
+        header={t("notice.newNotice")}
         footer={
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="outline" isFullWidth className="sm:!w-fit" onClick={() => setOpen(false)} isDisabled={saving}>
-              Cancel
+              {t("shell.cancel")}
             </Button>
             <Button variant="primary" isFullWidth className="sm:!w-fit" isLoading={saving} isDisabled={saving} onClick={create}>
-              Publish
+              {t("notice.publish")}
             </Button>
           </div>
         }
       >
         <div className="space-y-3">
-          <Select size="lg" label="Kind" options={NOTE_KINDS} value={form.kind} onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value }))} />
-          <Input size="lg" label="Title" isRequired maxLength={120} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
-          <Textarea label="Body" rows={4} maxLength={2000} value={form.body} onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))} />
+          <Select size="lg" label={t("notice.kind")} options={NOTE_KINDS} value={form.kind} onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value }))} />
+          <Input size="lg" label={t("notice.title")} isRequired maxLength={120} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
+          <Textarea label={t("notice.body")} rows={4} maxLength={2000} value={form.body} onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))} />
           <Select
             size="lg"
-            label="Audience"
+            label={t("notice.audience")}
             options={[
-              { value: "all", label: "Everyone in the group" },
-              { value: "members", label: "Members only" },
-              ...(memberships.length ? [{ value: "role", label: "Selected roles (managers default)" }] : []),
+              { value: "all", label: t("notice.everyone") },
+              { value: "members", label: t("notice.membersOnly") },
+              ...(memberships.length ? [{ value: "role", label: t("notice.selectedRoles") }] : []),
             ]}
             value={form.audience}
             onChange={(e) => setForm((f) => ({ ...f, audience: e.target.value }))}
@@ -278,7 +279,7 @@ export default function NoticeBoardClient({ groupId, initialNotes = [], canManag
               checked={form.pinned}
               onChange={(e) => setForm((f) => ({ ...f, pinned: e.target.checked }))}
             />
-            Pin to the top of the board
+            {t("notice.pinBoard")}
           </label>
         </div>
       </Modal>

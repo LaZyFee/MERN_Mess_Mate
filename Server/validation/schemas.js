@@ -509,6 +509,7 @@ export const outboxQuery = z.object({
 });
 export const messageIdParam = z.object({ groupId: objectId, messageId: objectId });
 export const manualShareSchema = z.object({ statementId: objectId.optional() });
+export const waShareQuery = z.object({ statementId: objectId });
 
 // ---- sessions ----
 export const familyIdParam = z.object({ familyId: z.string().min(8) });
