@@ -27,7 +27,8 @@ dist-ssr
 # Receipt uploads (private files, never commit)
 /uploads/
 scripts/*
-tests/*
+# Test suite is committed so CI can run `npm test`
+!tests/**
 !scripts/checkIndexes.js
 !scripts/importSmoke.mjs
 !scripts/auditRoutes.mjs
