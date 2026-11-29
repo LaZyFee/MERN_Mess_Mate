@@ -34,17 +34,20 @@ export const createKitchenItem = async (req, res, next) => {
 
         const item = await KitchenItem.create({ ...data, groupId, createdBy: req.user.id });
         await audit({ groupId, actorId: req.user.id, action: 'kitchenItem.created', targetType: 'kitchenItem', targetId: item._id });
-Priority	Task	Reason
-P0	Fix support - updated broadcast	Prevent exposing ticket IDs to all users
-P0	Keep API and Socket.IO together	Prevent events silently disappearing
-P0	Verify cookie authentication	Ensure the browser authenticates with the socket host
-P1	Fix reconnect room joining	Users must rejoin their group after reconnecting
-P1	Fix group departure disconnect	Don't disconnect other group members
-P1	Fix emergency broadcast event	Update the board immediately
-P1	Fix kitchen inventory events	Currently the event is never emitted
-P1	Review missing meal / expense listeners	Avoid unnecessary or incomplete events
-P2	Add connection error handling	Make socket failures visible
-P2	Document socket environment variables	Prevent deployment configuration mistakes        emitGroup(req, 'kitchenInventory-updated', { groupId });
+        /* TODO / PR review table (kept for reference):
+           Priority  Task                                                Reason
+           P0        Fix support - updated broadcast                     Prevent exposing ticket IDs to all users
+           P0        Keep API and Socket.IO together                     Prevent events silently disappearing
+           P0        Verify cookie authentication                        Ensure the browser authenticates with the socket host
+           P1        Fix reconnect room joining                          Users must rejoin their group after reconnecting
+           P1        Fix group departure disconnect                      Don't disconnect other group members
+           P1        Fix emergency broadcast event                       Update the board immediately
+           P1        Fix kitchen inventory events                        Currently the event is never emitted
+           P1        Review missing meal / expense listeners             Avoid unnecessary or incomplete events
+           P2        Add connection error handling                       Make socket failures visible
+           P2        Document socket environment variables               Prevent deployment configuration mistakes
+        */
+        emitGroup(req, 'kitchenInventory-updated', { groupId });
         res.status(201).json({ item });
     } catch (err) { next(err); }
 };

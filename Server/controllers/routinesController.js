@@ -561,14 +561,13 @@ export const emergencyBroadcast = async (req, res, next) => {
 
         if (!title || !body) return res.status(400).json({ msg: 'title and body are required' });
 
-        const membership = await Membership.findOne({ groupId, user: req.user.id }).lean();
-        if (!membership || !['owner', 'manager'].includes(membership.role)) {
+        if (!['owner', 'manager'].includes(req.groupRole)) {
             return res.status(403).json({ msg: 'Only owner or manager can send emergency broadcasts' });
         }
 
         const note = await Note.create({
             groupId,
-            authorMembershipId: membership._id,
+            authorMembershipId: req.membership?._id,
             authorUserId: req.user.id,
             kind: 'alert',
             title: `[EMERGENCY] ${title}`,
