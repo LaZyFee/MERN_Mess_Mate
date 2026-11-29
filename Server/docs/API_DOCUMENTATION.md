@@ -3239,6 +3239,12 @@ Mount: `/api/notifications`. The outbox records every queued delivery (email/Wha
 * **Success:** `200 { links: [ { messageId, state, link: 'https://wa.me/<num>?text=…' | null, reason? } ] }`.
 * **Use case:** zero-config fallback - open the `wa.me` link to send a bill manually when the Cloud API is not configured.
 
+#### GET `/api/notifications/groups/:groupId/notifications/whatsapp-share`
+* **Guard:** V2 `treasurer`. **Query** (`schemas.waShareQuery`): `statementId` (required).
+* **Success:** `200 { statement, groupName, members: [ { membershipId, displayName, whatsapp, status, amountPoisha, text, link } ] }`. `link` is `null` when a member has no WhatsApp number.
+* **Errors:** `400 { msg: 'statementId is required' }`; `404 { msg: 'Statement not found' }`.
+* **Use case:** owner/treasurer hand-off — per-member bill text + `wa.me` link built from the FROZEN statement snapshot (safe to send days later). Consent is NOT required; the treasurer sends from his personal WhatsApp.
+
 ---
 
 ### 9.17 Statistics & dashboard
@@ -3723,7 +3729,7 @@ is stale (CI runs it).
 
 <!-- BEGIN:generated:routes -->
 
-<!-- generated from routes/ by scripts/auditRoutes.mjs — 231 routes -->
+<!-- generated from routes/ by scripts/auditRoutes.mjs — 232 routes -->
 
 ### Health probe (unauthenticated)
 
@@ -3968,6 +3974,7 @@ is stale (CI runs it).
 |---|---|
 | `GET` | `/api/notifications/groups/:groupId/notifications` |
 | `GET` | `/api/notifications/groups/:groupId/notifications/:messageId` |
+| `GET` | `/api/notifications/groups/:groupId/notifications/whatsapp-share` |
 | `GET` | `/api/notifications/whatsapp/webhook` |
 | `POST` | `/api/notifications/groups/:groupId/notifications/:messageId/resend` |
 | `POST` | `/api/notifications/groups/:groupId/notifications/manual-share` |
