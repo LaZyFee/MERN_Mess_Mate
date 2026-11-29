@@ -69,11 +69,21 @@ export const notify = async ({
     return created;
 };
 
-export const notifyAdmins = async (payload) => {
+/**
+ * User ids of the platform-admin allowlist (ADMIN_EMAILS). Shared by the
+ * Socket.IO handshake (which joins their sockets to the `admin` room) and by
+ * admin-only realtime emits, so nobody ever broadcasts to every socket.
+ */
+export const getAdminUserIds = async () => {
     const emails = (process.env.ADMIN_EMAILS || '')
         .split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
     if (emails.length === 0) return [];
     const admins = await User.find({ email: { $in: emails } }).select('_id').lean();
-    if (admins.length === 0) return [];
-    return notify({ ...payload, userIds: admins.map(a => a._id), scope: 'admin' });
+    return admins.map(a => String(a._id));
+};
+
+export const notifyAdmins = async (payload) => {
+    const adminIds = await getAdminUserIds();
+    if (adminIds.length === 0) return [];
+    return notify({ ...payload, userIds: adminIds, scope: 'admin' });
 };

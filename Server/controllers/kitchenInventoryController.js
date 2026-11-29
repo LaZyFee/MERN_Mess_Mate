@@ -34,6 +34,17 @@ export const createKitchenItem = async (req, res, next) => {
 
         const item = await KitchenItem.create({ ...data, groupId, createdBy: req.user.id });
         await audit({ groupId, actorId: req.user.id, action: 'kitchenItem.created', targetType: 'kitchenItem', targetId: item._id });
+Priority	Task	Reason
+P0	Fix support - updated broadcast	Prevent exposing ticket IDs to all users
+P0	Keep API and Socket.IO together	Prevent events silently disappearing
+P0	Verify cookie authentication	Ensure the browser authenticates with the socket host
+P1	Fix reconnect room joining	Users must rejoin their group after reconnecting
+P1	Fix group departure disconnect	Don't disconnect other group members
+P1	Fix emergency broadcast event	Update the board immediately
+P1	Fix kitchen inventory events	Currently the event is never emitted
+P1	Review missing meal / expense listeners	Avoid unnecessary or incomplete events
+P2	Add connection error handling	Make socket failures visible
+P2	Document socket environment variables	Prevent deployment configuration mistakes        emitGroup(req, 'kitchenInventory-updated', { groupId });
         res.status(201).json({ item });
     } catch (err) { next(err); }
 };
@@ -50,6 +61,7 @@ export const updateKitchenItem = async (req, res, next) => {
         );
         if (!item) return res.status(404).json({ msg: 'Item not found' });
         await audit({ groupId, actorId: req.user.id, action: 'kitchenItem.updated', targetType: 'kitchenItem', targetId: item._id, after: data });
+        emitGroup(req, 'kitchenInventory-updated', { groupId });
         res.json({ item });
     } catch (err) { next(err); }
 };
@@ -74,6 +86,7 @@ export const recordRefill = async (req, res, next) => {
         if (!item) return res.status(404).json({ msg: 'Item not found' });
 
         await audit({ groupId, actorId: req.user.id, action: 'kitchenItem.refilled', targetType: 'kitchenItem', targetId: item._id, after: { quantity, unit, costPoisha } });
+        emitGroup(req, 'kitchenInventory-updated', { groupId });
         res.json({ item });
     } catch (err) { next(err); }
 };
@@ -89,12 +102,11 @@ export const deleteKitchenItem = async (req, res, next) => {
         );
         if (!item) return res.status(404).json({ msg: 'Item not found' });
         await audit({ groupId, actorId: req.user.id, action: 'kitchenItem.archived', targetType: 'kitchenItem', targetId: item._id });
+        emitGroup(req, 'kitchenInventory-updated', { groupId });
         res.json({ msg: 'Item archived' });
     } catch (err) { next(err); }
 };
 
-// Helper used by other controllers for realtime emit
-export const emitKitchenUpdate = (req, groupId) => {
-    const io = req.app?.get('io');
-    if (io) io.to(`group:${groupId}`).emit('kitchenInventory-updated', { groupId });
-};
+// All realtime emits go through the shared `emitGroup` helper (imported above).
+// Every mutation emits `kitchenInventory-updated` to `group:<groupId>`; the panel
+// only needs the group id and re-fetches the list.

@@ -19,7 +19,7 @@ import {
     signAccessToken, signRefreshToken, saveRefreshToken, clearRefreshToken,
     verifyRefreshToken, randomToken, setRefreshTokenCookie, clearRefreshTokenCookie,
     getCookie, setRefreshTokenCookieWide, setAccessTokenCookie, clearAccessTokenCookie,
-    cookieSameSite,
+    cookieSameSite, cookieDomainAttr,
 } from '../utils/tokens.js';
 import { setCSRFCookie } from '../middleware/csrf.js';
 import { sendPasswordResetEmail, sendVerificationEmail } from '../utils/mailer.js';
@@ -232,6 +232,7 @@ export const logout = async (req, res, next) => {
         // Clear CSRF cookie
         const isProd = process.env.NODE_ENV === 'production';
         const sameSite = cookieSameSite(isProd);
+        const csrfDomain = cookieDomainAttr();
         res.append('Set-Cookie', [
             'mm_csrf=',
             'HttpOnly',
@@ -239,6 +240,7 @@ export const logout = async (req, res, next) => {
             'Max-Age=0',
             'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
             `SameSite=${sameSite}`,
+            ...(csrfDomain ? [csrfDomain] : []),
             ...(isProd ? ['Secure'] : []),
         ].join('; '));
         res.json({ msg: 'Logged out' });

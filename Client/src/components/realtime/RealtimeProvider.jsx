@@ -1,10 +1,18 @@
 "use client";
+/* global process */
 
 /**
  * T9.7 — Realtime bridge.
  * Connects Socket.IO with the HttpOnly `mm_at` cookie (no token in JS), joins
  * the active group room and broadcasts domain events on `window` so feature
  * clients can refresh only the data they own.
+ *
+ * Transport notes:
+ *  - The socket server MUST share the HTTP API's origin/domain so the `mm_at`
+ *    cookie is sent on the handshake (see Server/docs/VERCEL_DEPLOYMENT.md).
+ *  - Only connects when NEXT_PUBLIC_SOCKET_URL is set; otherwise stays offline.
+ *  - Rejoining the group room is re-done on every (re)connect, because a
+ *    transport drop loses the server-side room membership.
  */
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
@@ -27,11 +35,10 @@ const GROUP_EVENTS = [
 
 const USER_EVENTS = ["inbox-new"];
 
-// Realtime is served by the long-running backend (Server/index.js), which is
-// currently NOT hosted — the Vercel API is serverless and cannot hold a
-// WebSocket server. Without an explicit URL the socket.io client would default
+// Realtime is served by the long-running backend (Server/index.js), which also
+// hosts the HTTP API. Without an explicit URL the socket.io client would default
 // to the app origin and hammer the BFF proxy with endless /socket.io polling.
-// So: only connect when explicitly configured. See Server/VERCEL_DEPLOYMENT.md.
+// So: only connect when explicitly configured. See Server/docs/VERCEL_DEPLOYMENT.md.
 const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || undefined;
 
 function broadcast(event, payload) {
@@ -47,6 +54,10 @@ export default function RealtimeProvider() {
   const pathname = usePathname();
   const socketRef = useRef(null);
   const joinedRef = useRef(null);
+  // Latest groupId, readable from the socket's `connect` handler without
+  // re-creating the socket every time the group changes.
+  const groupIdRef = useRef(groupId);
+  groupIdRef.current = groupId;
 
   // Connect once per authenticated session.
   useEffect(() => {
@@ -58,8 +69,29 @@ export default function RealtimeProvider() {
     });
     socketRef.current = socket;
 
+    const joinCurrentGroup = () => {
+      const gid = groupIdRef.current;
+      if (!gid) return;
+      socket.emit("join-group", gid);
+      joinedRef.current = gid;
+    };
+
     GROUP_EVENTS.forEach((event) => socket.on(event, (payload) => broadcast(event, payload)));
     USER_EVENTS.forEach((event) => socket.on(event, (payload) => broadcast(event, payload)));
+
+    // A reconnect is a brand-new server-side socket: room membership is gone, so
+    // re-join the active group. Without this, live updates stop after any drop.
+    socket.on("connect", joinCurrentGroup);
+
+    // Make failures visible instead of silently going quiet.
+    socket.on("connect_error", (err) => {
+      console.warn("[realtime] socket connect_error:", err?.message || err);
+    });
+    socket.on("disconnect", (reason) => {
+      if (reason !== "io client disconnect") {
+        console.warn("[realtime] socket disconnected:", reason);
+      }
+    });
 
     return () => {
       socket.disconnect();

@@ -9,7 +9,7 @@
  *  - one-tap import from spreadsheet
  *  - cards expand in place; destructive actions ask for a reason in a modal
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     LuReceipt,
     LuPlus,
@@ -27,6 +27,7 @@ import Checkbox from "@/components/shared/Checkbox";
 import Skeleton from "@/components/shared/Skeleton";
 import { useToast } from "@/components/shared/ToastProvider";
 import { expensesApi } from "@/lib/api/expenses";
+import { onRealtime } from "@/components/realtime/RealtimeProvider";
 import { useT } from "@/lib/i18n/LangProvider";
 import { useMoney } from "@/lib/hooks/useMoney";
 import { useGroupStore } from "@/lib/store/groupStore";
@@ -106,6 +107,19 @@ export default function ExpensesClient({
         },
         [groupId, status, payableOnly, nextCursor, showToast, t],
     );
+
+    // Live updates: another member logged an expense for this group.
+    // `load` is read through a ref so filter/cursor changes do not re-subscribe.
+    const loadRef = useRef(load);
+    loadRef.current = load;
+    useEffect(() => {
+        return onRealtime((event) => {
+            if (event === "expense-updated") {
+                setNextCursor(null);
+                loadRef.current(true);
+            }
+        });
+    }, []);
 
     const applyFilters = (patch = {}) => {
         const nextStatus = patch.status ?? status;

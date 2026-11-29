@@ -92,6 +92,23 @@ export const cookieSameSite = (isProd = process.env.NODE_ENV === 'production') =
     }
 };
 
+/**
+ * Optional Domain attribute for auth cookies.
+ *
+ * Cookies are host-only by default, so a browser will only send `mm_at` back to
+ * the exact host that set it. That is correct when the HTTP API and the
+ * Socket.IO server share a host (the supported topology).
+ *
+ * Set COOKIE_DOMAIN (e.g. `.mealmate.app`) ONLY when the API and the socket host
+ * live on different subdomains of the same registrable domain, so the cookie is
+ * presented to both. Leave it unset otherwise. Never use it for hosts on
+ * different registrable domains — browsers reject/ignore such cookies.
+ */
+export const cookieDomainAttr = () => {
+    const domain = String(process.env.COOKIE_DOMAIN || '').trim();
+    return domain ? `Domain=${domain}` : null;
+};
+
 export const setRefreshTokenCookie = (res, token) => {
     const isProd = process.env.NODE_ENV === 'production';
     const maxAge = REFRESH_TTL_DAYS * 24 * 60 * 60; // seconds
@@ -103,6 +120,8 @@ export const setRefreshTokenCookie = (res, token) => {
         `Max-Age=${maxAge}`,
         `SameSite=${sameSite}`,
     ];
+    const domain = cookieDomainAttr();
+    if (domain) flags.push(domain);
     if (isProd) flags.push('Secure');
     res.append('Set-Cookie', flags.join('; '));
 };
@@ -117,6 +136,8 @@ export const clearRefreshTokenCookie = (res, path = '/api/users') => {
         'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
         `SameSite=${cookieSameSite(isProd)}`,
     ];
+    const domain = cookieDomainAttr();
+    if (domain) flags.push(domain);
     if (isProd) flags.push('Secure');
     res.append('Set-Cookie', flags.join('; '));
 };
@@ -133,6 +154,8 @@ export const setAccessTokenCookie = (res, token) => {
         `Max-Age=${maxAge}`,
         `SameSite=${sameSite}`,
     ];
+    const domain = cookieDomainAttr();
+    if (domain) flags.push(domain);
     if (isProd) flags.push('Secure');
     res.append('Set-Cookie', flags.join('; '));
 };
@@ -148,6 +171,8 @@ export const clearAccessTokenCookie = (res) => {
         'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
         `SameSite=${sameSite}`,
     ];
+    const domain = cookieDomainAttr();
+    if (domain) flags.push(domain);
     if (isProd) flags.push('Secure');
     res.append('Set-Cookie', flags.join('; '));
 };
@@ -166,6 +191,8 @@ export const setRefreshTokenCookieWide = (res, token, pathOverride = '/api') => 
         `Max-Age=${maxAge}`,
         `SameSite=${sameSite}`,
     ];
+    const domain = cookieDomainAttr();
+    if (domain) flags.push(domain);
     if (isProd) flags.push('Secure');
     res.append('Set-Cookie', flags.join('; '));
 };

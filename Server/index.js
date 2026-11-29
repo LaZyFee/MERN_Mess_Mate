@@ -5,7 +5,7 @@ import connectDB from './config/db.js';
 import { app, allowedOrigins } from './app.js';
 import { startOutboxWorker } from './services/outboxWorker.js';
 import { startScheduler } from './services/schedulerService.js';
-import { setSocketIo } from './services/inboxService.js';
+import { setSocketIo, getAdminUserIds } from './services/inboxService.js';
 import { createServer } from 'http';
 import { Server as SocketServer } from 'socket.io';
 import jwt from 'jsonwebtoken';
@@ -27,9 +27,12 @@ import jwt from 'jsonwebtoken';
 process.env.WORKERS_MODE = process.env.WORKERS_MODE || 'worker';
 
 // ---------- Socket.IO (JWT-authenticated realtime updates) ----------
-// Only exists on a standalone HTTP server. Vercel serverless functions cannot
-// host persistent WebSocket connections, so the serverless entry point never
-// creates this. Code is kept intact for a future WebSocket-capable host.
+// The Socket.IO server MUST run in the same process as the HTTP API: every
+// controller emits through `req.app.get('io')` (process-local), so splitting the
+// API (e.g. onto Vercel Functions) from this host would silently drop all events.
+// Supported topology: frontend on Vercel, API + Socket.IO together on this
+// persistent host (Render/Railway), MongoDB on Atlas.
+// See Server/docs/VERCEL_DEPLOYMENT.md §10.
 const httpServer = createServer(app);
 const io = new SocketServer(httpServer, {
     cors: {
@@ -40,6 +43,9 @@ const io = new SocketServer(httpServer, {
 
 // Handshake: read access token from mm_at cookie (withCredentials), not query string.
 // Query-string tokens are rejected (security quick win — token never in URL).
+//
+// NOTE: this requires `mm_at` to be attached to the Socket.IO origin. That holds
+// for the supported topology (HTTP API + Socket.IO on the SAME host/domain).
 io.use(async (socket, next) => {
     try {
         const cookieHeader = socket.handshake.headers.cookie || '';
@@ -51,6 +57,12 @@ io.use(async (socket, next) => {
         socket.userId = decoded.user.id;
         socket.expiresAt = decoded.exp * 1000;
         socket.join(`user:${socket.userId}`); // per-user inbox room (B0.1)
+        // Platform admins additionally join a private `admin` room so admin-only
+        // events (e.g. support-updated) never reach ordinary users.
+        try {
+            const adminIds = await getAdminUserIds();
+            if (adminIds.includes(String(socket.userId))) socket.join('admin');
+        } catch { /* allowlist lookup failure must not block the connection */ }
         next();
     } catch {
         next(new Error('Invalid token'));
@@ -58,7 +70,7 @@ io.use(async (socket, next) => {
 });
 
 io.on('connection', (socket) => {
-    // Clients join a room per mess group; controllers emit `io.to(groupId).emit(...)`
+    // Clients join a room per mess group; controllers emit `io.to(group:<id>).emit(...)`
     const expiry = setTimeout(() => socket.disconnect(true), Math.max(0, socket.expiresAt - Date.now()));
     socket.on('disconnect', () => clearTimeout(expiry));
     socket.on('join-group', async (groupId) => {
@@ -76,7 +88,10 @@ io.on('connection', (socket) => {
             socket.disconnect(true);
         }
     });
-    socket.on('leave-group', (groupId) => socket.leave(`group:${groupId}`));
+    socket.on('leave-group', (groupId) => {
+        if (typeof groupId !== 'string' || !/^[a-f\d]{24}$/i.test(groupId)) return;
+        socket.leave(`group:${groupId}`);
+    });
 });
 
 // Make io available to controllers for realtime events

@@ -5,7 +5,7 @@
  * Mobile-first: month stepper, a snap-scrolling day rail, big touch targets for
  * portions, and a sticky save bar. Errors go through the shared toast provider.
  */
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LuCalendarDays,
   LuCheck,
@@ -24,6 +24,7 @@ import GuestMealPanel from "./GuestMealPanel";
 import MealMonthGrid from "./MealMonthGrid";
 import AdminMealTools from "./AdminMealTools";
 import { mealsApi } from "@/lib/api/meals";
+import { onRealtime } from "@/components/realtime/RealtimeProvider";
 import {
   addMonths,
   dhakaToday,
@@ -124,10 +125,20 @@ export default function MealsClient({
     return states;
   });
 
-  const refresh = async (nextMonth = month) => {
+  const refresh = useCallback(async (nextMonth = month) => {
     const data = await mealsApi.getMonth(groupId, nextMonth);
     setMeals(Array.from(data ?? []));
-  };
+  }, [groupId, month]);
+
+  // Live updates: another member saved a meal entry for this group.
+  // `refresh` is read through a ref so switching months does not re-subscribe.
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  useEffect(() => {
+    return onRealtime((event) => {
+      if (event === "meal-updated") refreshRef.current();
+    });
+  }, []);
 
   const manualRefresh = async () => {
     setRefreshing(true);

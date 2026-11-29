@@ -145,6 +145,8 @@ Set in **Project → Settings → Environment Variables** (Production + Preview)
 | `CAPTCHA_PROVIDER`, `TURNSTILE_SECRET` | Support-ticket captcha |
 | `MONGO_REPLICA_SET` | Optional — see §5 |
 | `COOKIE_SAMESITE` | Optional override: `none` \| `strict` \| `lax` |
+| `COOKIE_DOMAIN` | Optional. Set only when API and Socket.IO are on different **subdomains** of one registrable domain (e.g. `.mealmate.app`) so `mm_at` reaches both. Unset otherwise (see §10.A) |
+| `ADMIN_EMAILS` | Platform-admin allowlist; their sockets join the private `admin` realtime room |
 | `LEGACY_REFRESH_SUNSET`, `LEGACY_SUNSET_DATE` | Legacy route/token sunset dates |
 
 ### Not needed on Vercel (handled in code)
@@ -160,8 +162,8 @@ missing, which would make every request 500.
 |---|---|
 | `BACKEND_URL` | Backend origin used by the `/api/bff` proxy (server-side only) |
 | `NEXT_PUBLIC_APP_URL` | Public frontend URL (invite links) |
-| `SOCKET_ORIGIN` | CSP `connect-src` for the future realtime host |
-| `NEXT_PUBLIC_SOCKET_URL` | **Leave unset.** Enables the Socket.IO client; with no realtime host it must stay off |
+| `SOCKET_ORIGIN` | CSP `connect-src` for the Socket.IO host (same origin as `NEXT_PUBLIC_SOCKET_URL`) |
+| `NEXT_PUBLIC_SOCKET_URL` | **Switches realtime on.** Set to the API+Socket.IO host origin. Leave unset while no realtime host exists (client stays offline) |
 | `ADMIN_PANEL_KEY` | Must equal the backend value (BFF adds `X-Admin-Key`) |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Browser captcha site key (non-secret) |
 
@@ -370,20 +372,50 @@ still works after automatic refresh.
 ### A. Real-time (Socket.IO)
 Preserved code: `Server/index.js` (server) and
 `Client/src/components/realtime/RealtimeProvider.jsx` (client).
-Unavailable events: `meal-updated`, `expense-updated`, `duty-updated`,
-`menu-updated`, `note-created`, `note-updated`, `shoppingList-updated`,
-`kitchenInventory-updated`, `roster-published`, `inbox-new`.
+Unavailable in this (Vercel-only API) layout: `meal-updated`,
+`expense-updated`, `duty-updated`, `menu-updated`, `note-created`,
+`note-updated`, `emergency-broadcast`, `shoppingList-updated`,
+`kitchenInventory-updated`, `roster-published`, `inbox-new`, `support-updated`
+(admin only).
 
-To bring it back:
-1. Host the Socket.IO server on a WebSocket-capable platform (Render/Railway/
-   Fly.io) running `node index.js` with `PORT` and the same `JWT_SECRET` +
-   `MONGO_URI` (it authenticates with the `mm_at` cookie).
-2. Add that origin to `FRONTEND_URL` (CORS) and set `SOCKET_ORIGIN` +
-   `NEXT_PUBLIC_SOCKET_URL` on the frontend. The client is already gated on
-   `NEXT_PUBLIC_SOCKET_URL`, so it stays off until then.
-3. Cross-site sockets need `SameSite=None; Secure` cookies (already the
-   cross-site default) and `withCredentials: true` (already set).
-4. Do **not** try to run Socket.IO inside the Vercel function.
+**IMPORTANT — the API and Socket.IO must run in the SAME process.**
+Every emitter reads a process-local `io` (`req.app.get('io')` in controllers,
+`setSocketIo` in `services/inboxService.js`). With the HTTP API on Vercel and
+Socket.IO on another host, all of those emits become silent no-ops. The
+supported topology is therefore:
+
+```
+Frontend (Vercel)  ──HTTP/WS──►  API + Socket.IO (Render/Railway, `node index.js`)  ──►  MongoDB Atlas
+```
+
+To deploy it:
+1. Run `node index.js` on a persistent host (Render/Railway/Fly.io) with `PORT`,
+   `MONGO_URI`, `JWT_SECRET`, and `FRONTEND_URL` (covers both CORS and the
+   Socket.IO CORS origin — `index.js` reuses `allowedOrigins`).
+2. Point the frontend's API calls at that host (set `BACKEND_URL`) and set
+   `NEXT_PUBLIC_SOCKET_URL` + `SOCKET_ORIGIN` to the same origin. The client is
+   gated on `NEXT_PUBLIC_SOCKET_URL`, so it stays off until then.
+3. Cookie delivery: the socket handshake reads `mm_at`, which is only sent to
+   the host that set it. Because the API lives on the socket host, this works
+   unchanged. If you later move the API to a different *subdomain* of the same
+   registrable domain, set `COOKIE_DOMAIN` (e.g. `.mealmate.app`) so the cookie
+   is presented to both. **Do not** split API and Socket.IO onto different
+   registrable domains (`*.vercel.app` vs `*.onrender.com`): the browser will
+   not send `mm_at` to the socket host and every connection is rejected.
+4. Keep sticky sessions (and a single instance) until a shared adapter exists.
+   Socket.IO's long-polling fallback issues several HTTP requests per
+   connection; without stickiness a load balancer can route them to different
+   processes and the handshake fails.
+5. Do not scale to multiple socket instances yet: a controller request may land
+   on a process that holds none of the target users' sockets, so emits would be
+   partial. Multi-instance realtime needs Redis + `@socket.io/redis-adapter`
+   on the socket host AND a Redis emitter in the API process (both run
+   together here, but they must share the publisher).
+6. Never run Socket.IO inside the Vercel function (pinned instance + 30 s
+   `maxDuration` ⇒ no cross-user rooms).
+
+See `Server/.env.example` (Realtime section) and `Client/.env.example`
+(`NEXT_PUBLIC_SOCKET_URL`, `SOCKET_ORIGIN`) for the exact variables.
 
 ### B. Outbox delivery worker
 Preserved: `services/outboxWorker.js` (`startOutboxWorker`, `leaseBatch`,

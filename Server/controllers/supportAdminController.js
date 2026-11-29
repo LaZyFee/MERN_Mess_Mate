@@ -15,9 +15,15 @@ const PRIORITY_RANK = { urgent: 0, high: 1, normal: 2, low: 3 };
 
 const ADMIN_ACTION_AUDIT = { resolve: 'resolved', close: 'closed', reopen: 'reopened' };
 
+// Admin-only realtime. NEVER io.emit(): that reaches every connected user and
+// would leak ticket ids/statuses. Admin sockets join the `admin` room during the
+// Socket.IO handshake (Server/index.js), keyed off ADMIN_EMAILS.
 const emitTicketEvent = (req, event, payload) => {
     const io = req.app?.get('io');
-    if (io) io.emit(event, payload); // admins listen on their user room
+    if (!io) return;
+    try {
+        io.to('admin').emit(event, payload);
+    } catch { /* socket failures must not break the request path */ }
 };
 
 /** GET /api/admin/support/tickets — work queue. */

@@ -135,8 +135,16 @@ export const departMembership = async (req, res, next) => {
         membership.leftAt = at;
         await membership.save();
         if (membership.user) {
-            req.app.get('io')?.in(`user:${membership.user}`).disconnectSockets();
-            req.app.get('io')?.in(`group:${groupId}`).disconnectSockets();
+            // Remove ONLY the departed member's sockets from this group room.
+            // Never disconnect the whole group: `in(group:<id>).disconnectSockets()`
+            // used to kick every other member of the group off realtime.
+            const io = req.app.get('io');
+            if (io) {
+                try {
+                    const sockets = await io.in(`user:${membership.user}`).fetchSockets();
+                    for (const s of sockets) s.leave(`group:${groupId}`);
+                } catch { /* realtime cleanup must not fail the departure */ }
+            }
         }
 
         await audit({

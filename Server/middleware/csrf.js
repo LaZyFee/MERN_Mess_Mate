@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { cookieSameSite } from '../utils/tokens.js';
+import { cookieSameSite, cookieDomainAttr } from '../utils/tokens.js';
 // CSRF protection: double-submit cookie + header on top of existing Origin check (Doc §15 / §19.1).
 // Cookie-authenticated mutations require x-csrf-token === mm_csrf cookie value.
 // Bearer-token / direct API clients bypass.
@@ -68,6 +68,8 @@ export const setCSRFCookie = (res) => {
         'Path=/',
         `SameSite=${sameSite}`,
     ];
+    const domain = cookieDomainAttr();
+    if (domain) flags.push(domain);
     if (isProd) flags.push('Secure');
     res.append('Set-Cookie', flags.join('; '));
     return token;

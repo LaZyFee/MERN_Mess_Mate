@@ -596,7 +596,11 @@ export const emergencyBroadcast = async (req, res, next) => {
         }
 
         await audit({ groupId, actorId: req.user.id, action: 'emergency.broadcast', targetType: 'note', targetId: note._id });
-        req.app.get('io')?.to(`group:${groupId}`).emit('emergency-broadcast', { groupId, noteId: note._id, title: note.title });
+        // `emergency-broadcast` is a separate notification hook; the notice board
+        // itself listens for note-created/note-updated, so emit BOTH — otherwise an
+        // open NoticeBoard never shows the alert until a manual refresh.
+        emitGroup(req, 'emergency-broadcast', { groupId, noteId: note._id, title: note.title });
+        emitGroup(req, 'note-created', { groupId, noteId: note._id, kind: note.kind });
 
         res.status(201).json({ note });
     } catch (err) { next(err); }
