@@ -82,7 +82,7 @@ export default async function jobsRun(req, res) {
     if (target === 'outbox' || target === 'all') {
         try {
             const { runOutboxOnce } = await import('../services/outboxWorker.js');
-            result.outbox = await runOutboxOnce(10, 20000);
+            result.outbox = await runOutboxOnce(25, 40000);
         } catch (err) {
             result.outbox = { ok: false, error: err.message };
         }

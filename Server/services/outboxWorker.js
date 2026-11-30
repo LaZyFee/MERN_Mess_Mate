@@ -186,7 +186,7 @@ export const stopOutboxWorker = () => {
  *
  * Returns { reclaimed, leased, delivered } or the error message per message.
  */
-export const runOutboxOnce = async (limit = 10, budgetMs = 20000) => {
+export const runOutboxOnce = async (limit = 25, budgetMs = 40000) => {
     const startedAt = Date.now();
     let reclaimed = 0;
     let leased = 0;
@@ -194,16 +194,23 @@ export const runOutboxOnce = async (limit = 10, budgetMs = 20000) => {
     let stoppedByBudget = false;
     try {
         reclaimed = await reclaimExpiredLeases();
-        const batch = await leaseBatch(limit);
-        leased = batch.length;
-        for (const message of batch) {
-            // Leave headroom for the response instead of being killed by maxDuration.
-            if (Date.now() - startedAt > budgetMs) {
-                stoppedByBudget = true;
-                break;
+        // Keep pulling batches while there is work and time left. On a Vercel
+        // Hobby plan this may be the ONLY drain of the day, so stopping after
+        // one box of 25 would silently strand the rest.
+        while (Date.now() - startedAt < budgetMs) {
+            const batch = await leaseBatch(limit);
+            if (!batch.length) break;
+            leased += batch.length;
+            for (const message of batch) {
+                // Leave headroom for the response instead of being killed by maxDuration.
+                if (Date.now() - startedAt > budgetMs) {
+                    stoppedByBudget = true;
+                    break;
+                }
+                await deliver(message);
+                delivered += 1;
             }
-            await deliver(message);
-            delivered += 1;
+            if (stoppedByBudget) break;
         }
     } catch (e) {
         return { ok: false, error: e.message, reclaimed, leased, delivered, stoppedByBudget };

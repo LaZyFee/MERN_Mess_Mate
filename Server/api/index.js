@@ -69,7 +69,10 @@ function sendJson(res, status, body) {
 export default async function handler(req, res) {
     // Env preflight — answers even when Mongo is unreachable, so a broken
     // deployment can be diagnosed from the browser or curl.
-    if (req.url?.split('?')[0] === '/__vercel/config') {
+    // Path differs by how the request reached us: `/api/__config` through the
+    // `/api/:path*` rewrite, or `/__vercel/config` when called directly.
+    const probePath = req.url?.split('?')[0] || '';
+    if (probePath.endsWith('/__config') || probePath === '/__vercel/config') {
         const missing = missingEnv();
         sendJson(res, missing.length ? 503 : 200, {
             ok: missing.length === 0,
@@ -79,6 +82,7 @@ export default async function handler(req, res) {
                 workersMode: process.env.WORKERS_MODE,
                 schedulerEnabled: process.env.SCHEDULER_ENABLED !== 'false',
                 cronSecretSet: Boolean(process.env.CRON_SECRET),
+                plan: process.env.VERCEL_PLAN || null,
             },
             time: new Date().toISOString(),
         });
