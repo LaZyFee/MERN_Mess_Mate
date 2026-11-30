@@ -174,6 +174,43 @@ export const stopOutboxWorker = () => {
     timer = null;
 };
 
+/**
+ * Run ONE delivery pass (no interval, no timer).
+ *
+ * This is what a serverless host uses: the request-triggered jobs endpoint
+ * (`/__jobs/run`) calls it, so outbox delivery does not require a long-lived
+ * process. Why it is safe here and not in startOutboxWorker(): the interval
+ * would be frozen mid-send by Vercel and could double-deliver, while a single
+ * awaited pass finishes inside the request. Lease + attempts counters still
+ * guard against two concurrent passes.
+ *
+ * Returns { reclaimed, leased, delivered } or the error message per message.
+ */
+export const runOutboxOnce = async (limit = 10, budgetMs = 20000) => {
+    const startedAt = Date.now();
+    let reclaimed = 0;
+    let leased = 0;
+    let delivered = 0;
+    let stoppedByBudget = false;
+    try {
+        reclaimed = await reclaimExpiredLeases();
+        const batch = await leaseBatch(limit);
+        leased = batch.length;
+        for (const message of batch) {
+            // Leave headroom for the response instead of being killed by maxDuration.
+            if (Date.now() - startedAt > budgetMs) {
+                stoppedByBudget = true;
+                break;
+            }
+            await deliver(message);
+            delivered += 1;
+        }
+    } catch (e) {
+        return { ok: false, error: e.message, reclaimed, leased, delivered, stoppedByBudget };
+    }
+    return { ok: true, reclaimed, leased, delivered, stoppedByBudget };
+};
+
 /** Enqueue a single notification into the outbox. */
 export const enqueueNotification = async ({
     groupId, statementId = null, membershipId = null, userId = null,

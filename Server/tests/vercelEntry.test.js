@@ -302,4 +302,57 @@ describe('Vercel serverless entry point (api/index.js)', () => {
         const receipt = await import('../middleware/receiptUpload.js');
         assert.equal(receipt.receiptMulter.storage.constructor.name, 'MemoryStorage');
     });
+
+    test('/__vercel/config answers without hitting Mongo', async () => {
+        // The probe must work even when Atlas is unreachable — it is the first
+        // thing to check on a broken deployment.
+        const { status, json } = await call('GET', '/__vercel/config');
+        assert.equal(status, 200, `config probe failed: ${JSON.stringify(json)}`);
+        assert.equal(json.ok, true);
+        assert.deepEqual(json.missing, []);
+        assert.equal(json.runtime.workersMode, 'api');
+    });
+
+    test('request-triggered jobs: no target → 400, status → job list, bare run is never implicit', async () => {
+        const jobs = (await import('../api/jobs/run.js')).default;
+        const { JobRun } = await import('../models/JobRun.js');
+        await JobRun.create({ name: 'probeJob', startedAt: new Date(), status: 'ok', processed: 3 });
+
+        const invoke = async (url, headers = {}) => {
+            const nodeServer = http.createServer((req, res) => jobs(req, res));
+            await new Promise((r) => nodeServer.listen(0, '127.0.0.1', r));
+            try {
+                const out = await new Promise((resolve, reject) => {
+                    http.get({ host: '127.0.0.1', port: nodeServer.address().port, path: url, headers }, (res) => {
+                        let data = '';
+                        res.on('data', (c) => (data += c));
+                        res.on('end', () => resolve({ status: res.statusCode, text: data }));
+                    }).on('error', reject);
+                });
+                return { status: out.status, json: JSON.parse(out.text) };
+            } finally {
+                await new Promise((r) => nodeServer.close(r));
+            }
+        };
+
+        const noTarget = await invoke('/api/jobs/run');
+        assert.equal(noTarget.status, 400);
+
+        const status = await invoke('/api/jobs/run?target=status');
+        assert.equal(status.status, 200, status.text);
+        assert.ok(Array.isArray(status.json.jobs), `status body: ${status.text}`);
+        assert.ok(status.json.jobs.some((j) => j.name === 'probeJob'), `status lists the last run per job: ${status.text}`);
+
+        // With CRON_SECRET set, the same call must be rejected without the header.
+        const prev = process.env.CRON_SECRET;
+        process.env.CRON_SECRET = 'cron-test-secret';
+        try {
+            assert.equal((await invoke('/api/jobs/run?target=status')).status, 401);
+            const allowed = await invoke('/api/jobs/run?target=status', { authorization: 'Bearer cron-test-secret' });
+            assert.equal(allowed.status, 200, allowed.text);
+        } finally {
+            if (prev === undefined) delete process.env.CRON_SECRET;
+            else process.env.CRON_SECRET = prev;
+        }
+    });
 });

@@ -4,6 +4,7 @@ import { registerDictionary } from "@/lib/i18n/registry";
 
 registerDictionary("en", "shell", {
   "groups": "My groups",
+  "group": "Group",
   "home": "Home",
   "dashboard": "Dashboard",
   "meals": "Meals",
@@ -67,6 +68,7 @@ registerDictionary("en", "shell", {
 
 registerDictionary("bn", "shell", {
   "groups": "আমার গ্রুপ",
+  "group": "গ্রুপ",
   "home": "হোম",
   "dashboard": "ড্যাশবোর্ড",
   "meals": "মিল",

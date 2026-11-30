@@ -59,6 +59,8 @@
 - ChartCanvas · components/charts/ChartCanvas.jsx ("use client", shared) · type(bar|line|doughnut),labels,datasets[{label,data,colorIndex,multiColor,fill}],palette(string[] from CSS vars),tooltipPrefix · ALL Chart.js canvases (Charts tab + admin overview). `tooltipPrefix="৳"` treats data as poisha. Load via dynamic(..., {ssr:false}).
 
 ## feature components (app routes, not shared)
+- groupNav · app/(app)/groupNav.js ("use client") · exports PRIMARY_TABS, SECONDARY_TABS, UTILITY_TABS (members/more), groupIdFromPath(pathname), activeGroupTab(pathname, groupId) · single source of group tab metadata; consumed by AppChrome (sidebar GroupNav) and GroupShell (route prefetch). Labels = `group.tab.<key>`.
+- AppChrome · app/(app)/AppChrome.jsx · children* · app header + sidebar (desktop rail & mobile drawer). On `/groups/<id>` the sidebar renders the group's tabs (primary → secondary → members/more) with the group name read from groupStore.
 - CoMemberDirectory · app/(app)/groups/[groupId]/members/CoMemberDirectory.jsx · groupId*, initialMembers? · T8.6 co-member cards (username + optional wa.me link) + self leave with history-cutoff confirm.
 - AdminShell · app/(admin)/admin/AdminShell.jsx · initialOverview* · hidden admin chrome + ToastProvider.
 - Admin Overview/Users/Groups/Audit/Support/Ticket clients · app/(admin)/admin/** · initial* props from SSR pages · platform-admin plane (probe 404s for non-admins).

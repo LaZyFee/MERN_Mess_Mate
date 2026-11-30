@@ -7,7 +7,9 @@
         "test": "node --test --test-concurrency 1 \"tests/*.test.js\"",
         "test:integration": "node --test --test-concurrency 1 \"tests/integration/*.test.js\"",
         "start": "node index.js",
-        "dev": "nodemon index.js"
+        "dev": "nodemon index.js",
+        "vercel:preflight": "node --env-file=.env scripts/vercelPreflight.mjs",
+        "vercel:test": "node --test --test-concurrency 1 tests/vercelEntry.test.js"
     },
     "engines": {
         "node": ">=20.0.0"

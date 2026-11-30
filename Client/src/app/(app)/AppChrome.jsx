@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   LuBookOpen,
@@ -20,6 +20,8 @@ import LanguageToggle from "@/components/shared/LanguageToggle";
 import ThemeToggle from "@/components/shared/ThemeToggle";
 import AccountMenu from "@/components/shared/AccountMenu";
 import { useT } from "@/lib/i18n/LangProvider";
+import { useGroupStore } from "@/lib/store/groupStore";
+import { activeGroupTab, groupIdFromPath, PRIMARY_TABS, SECONDARY_TABS, UTILITY_TABS } from "./groupNav";
 
 const SIDEBAR_NAV = [
   { key: "home", href: "/dashboard", icon: LuLayoutDashboard, labelKey: "shell.home" },
@@ -47,11 +49,64 @@ function isActive(pathname, key) {
   return false;
 }
 
+/** Group tabs: primary, the secondary pages, then the old header actions. */
+const GROUP_NAV = [...PRIMARY_TABS, ...SECONDARY_TABS, ...UTILITY_TABS];
+
+function groupTabLabel(t, { key, label }) {
+  const translated = t(`group.tab.${key}`);
+  return translated === `group.tab.${key}` ? label : translated;
+}
+
+/**
+ * The group's pages, rendered inside the app sidebar.
+ * The group name comes from the group layout (GroupShell syncs it to the store),
+ * so it reads correctly on the desktop rail and the mobile drawer alike.
+ */
+function GroupNav({ t, pathname, onNavigate }) {
+  const groupId = groupIdFromPath(pathname);
+  const storeGroup = useGroupStore((s) => s.group);
+  const storeGroupId = useGroupStore((s) => s.groupId);
+  if (!groupId) return null;
+
+  const base = `/groups/${groupId}`;
+  const activeTab = activeGroupTab(pathname, groupId);
+  const groupName = storeGroup && String(storeGroup._id) === String(storeGroupId || groupId) ? storeGroup.name : null;
+
+  return (
+    <div className="mt-4 border-t border-(--bd) pt-3">
+      <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-(--tm)">{t("shell.groups")}</p>
+      <p className="truncate px-3 pb-2 text-sm font-semibold text-(--tp)" title={groupName || undefined}>
+        {groupName || t("shell.group")}
+      </p>
+      <div className="space-y-0.5">
+        {GROUP_NAV.map((tab) => {
+          const { key, path, icon: Icon } = tab;
+          const active = activeTab === key;
+          return (
+            <Link
+              key={key}
+              href={base + path}
+              aria-current={active ? "page" : undefined}
+              onClick={onNavigate}
+              className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium no-underline transition-colors ${
+                active ? "bg-(--pale) text-(--p)" : "text-(--ts) hover:bg-(--bgm) hover:text-(--p)"
+              }`}
+            >
+              <Icon size={18} strokeWidth={active ? 2.3 : 1.8} />
+              <span>{groupTabLabel(t, tab)}</span>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function AppChrome({ children }) {
   const t = useT();
   const pathname = usePathname() || "/";
-  const router = useRouter();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const sidebarId = "app-sidebar";
 
   return (
     <div className="min-h-[100dvh] bg-(--bg) relative">
@@ -73,8 +128,9 @@ export default function AppChrome({ children }) {
           <button
             type="button"
             className="inline-flex size-11 items-center justify-center rounded-full bg-(--pale) text-(--p) transition-colors hover:bg-(--bgm) lg:hidden"
-            aria-label="Toggle sidebar"
+            aria-label={mobileSidebarOpen ? t("shell.closeMenu") : t("shell.openMenu")}
             aria-expanded={mobileSidebarOpen}
+            aria-controls={sidebarId}
             onClick={() => setMobileSidebarOpen((v) => !v)}
           >
             <LuMenu size={20} />
@@ -93,11 +149,10 @@ export default function AppChrome({ children }) {
       <div className="flex">
         {/* Sidebar — desktop only (lg+) */}
         <aside className="hidden lg:flex w-64 shrink-0 flex-col border-r border-(--bd) bg-(--bgs)/95 backdrop-blur-xl">
-          {/* sticky top-28 (7rem) clears the 3.5rem app header ALSO occupied by the
-              group shell header + tab bar (mobile/tablet), so the sidebar never sits
-              on top of the group's tab strip. */}
-          <div className="sticky top-28 flex max-h-[calc(100dvh-7rem)] flex-col">
-            <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+          {/* Group tabs live in this rail now, so the only offset to clear is the
+              3.5rem app header. */}
+          <div className="sticky top-14 flex max-h-[calc(100dvh-3.5rem)] flex-col">
+            <nav aria-label={t("shell.primaryNav")} className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
               {SIDEBAR_NAV.map(({ key, href, icon: Icon, labelKey }) => {
                 const active = isActive(pathname, key);
                 return (
@@ -115,6 +170,7 @@ export default function AppChrome({ children }) {
                   </Link>
                 );
               })}
+              <GroupNav t={t} pathname={pathname} />
             </nav>
             <div className="p-3 border-t border-(--bd)">
               <Link
@@ -173,6 +229,7 @@ export default function AppChrome({ children }) {
             onClick={() => setMobileSidebarOpen(false)}
           />
           <aside
+            id={sidebarId}
             className="fixed inset-y-0 left-0 z-50 w-[min(260px,85vw)] flex flex-col bg-(--bgs) border-r border-(--bd) shadow-xl lg:hidden transform transition-transform duration-300 ease-in-out -translate-x-full"
             style={{ transform: mobileSidebarOpen ? "translateX(0)" : "translateX(-100%)" }}
             aria-label={t("shell.primaryNav")}
@@ -182,7 +239,7 @@ export default function AppChrome({ children }) {
               <button
                 type="button"
                 className="size-9 rounded-full bg-(--bgm) text-(--tp) hover:bg-(--pale) transition-colors"
-                aria-label="Close sidebar"
+                aria-label={t("shell.closeMenu")}
                 onClick={() => setMobileSidebarOpen(false)}
               >
                 <span className="size-5">✕</span>
@@ -207,6 +264,7 @@ export default function AppChrome({ children }) {
                   </Link>
                 );
               })}
+              <GroupNav t={t} pathname={pathname} onNavigate={() => setMobileSidebarOpen(false)} />
             </nav>
             <div className="p-3 border-t border-(--bd)">
               <Link

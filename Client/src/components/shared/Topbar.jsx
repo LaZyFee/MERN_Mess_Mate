@@ -130,9 +130,6 @@ export default function Topbar() {
   }, [clearAuth, router, closeAll]);
 
   /* -------------------- fallback profile fetch (no store) ------------------- */
-  // Only ask once the store says nobody is hydrated. `hydrated` is false until
-  // AuthHydrator finishes, so this probe does not race it on every fresh visit
-  // (that race produced two identical /users/profile calls per page load).
   const authHydrated = useAuthStore((s) => s.hydrated);
   useEffect(() => {
     if (hydratedUser || authHydrated) return;
@@ -158,18 +155,34 @@ export default function Topbar() {
       ref={headerRef}
       className="sticky top-0 z-40 border-b border-(--bd) bg-(--bgs)/85 backdrop-blur-md supports-[backdrop-filter]:bg-(--bgs)/70"
     >
-      <div className="mx-auto grid min-h-16 max-w-6xl grid-cols-[1fr_auto] items-center gap-2 px-4 sm:px-5 lg:grid-cols-[auto_1fr_auto] lg:px-6">
-        {/* ------------------------------ logo ------------------------------ */}
-        <Link
-          href="/"
-          onClick={closeAll}
-          className="flex min-h-11 w-fit items-center gap-2 text-base font-extrabold tracking-tight text-(--tp) no-underline"
-        >
-          <span className="grid size-9 place-items-center rounded-2xl bg-(--p) text-(--bgs)">
-            <LuUtensils size={16} />
-          </span>
-          <span className="hidden xs:inline sm:inline">MealMate</span>
-        </Link>
+      <div className="mx-auto grid min-h-16 max-w-6xl grid-cols-[auto_1fr_auto] items-center gap-2 px-4 sm:px-5 lg:px-6">
+        {/* ------------------------- left: menu + logo ------------------------- */}
+        <div className="flex items-center gap-2">
+          {/* Mobile menu button — moved to the left */}
+          <button
+            type="button"
+            ref={menuButtonRef}
+            onClick={() => setMobileOpen((v) => !v)}
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-menu"
+            aria-label={mobileOpen ? t("shell.closeMenu") : t("shell.openMenu")}
+            className="inline-flex size-11 items-center justify-center rounded-full bg-(--pale) text-(--p) transition-colors hover:bg-(--bgm) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--p)/30 lg:hidden"
+          >
+            {mobileOpen ? <LuX size={20} /> : <LuMenu size={20} />}
+          </button>
+
+          {/* Logo */}
+          <Link
+            href="/"
+            onClick={closeAll}
+            className="flex min-h-11 w-fit items-center gap-2 text-base font-extrabold tracking-tight text-(--tp) no-underline"
+          >
+            <span className="grid size-9 place-items-center rounded-2xl bg-(--p) text-(--bgs)">
+              <LuUtensils size={16} />
+            </span>
+            <span className="">MealMate</span>
+          </Link>
+        </div>
 
         {/* --------------------------- desktop nav -------------------------- */}
         <nav
@@ -277,19 +290,6 @@ export default function Topbar() {
               </>
             )}
           </div>
-
-          {/* Mobile menu button */}
-          <button
-            type="button"
-            ref={menuButtonRef}
-            onClick={() => setMobileOpen((v) => !v)}
-            aria-expanded={mobileOpen}
-            aria-controls="mobile-menu"
-            aria-label={mobileOpen ? t("shell.closeMenu") : t("shell.openMenu")}
-            className="inline-flex size-11 items-center justify-center rounded-full bg-(--pale) text-(--p) transition-colors hover:bg-(--bgm) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--p)/30 lg:hidden"
-          >
-            {mobileOpen ? <LuX size={20} /> : <LuMenu size={20} />}
-          </button>
         </div>
       </div>
 
@@ -311,30 +311,29 @@ export default function Topbar() {
             }}
           >
             <nav aria-label="Mobile" className="px-2 pb-3 pt-2">
-              <ul className="flex flex-col">
+              <div className="flex flex-col">
                 {navItems.map((item) => {
                   const isActive = pathname === item.href;
                   return (
-                    <li key={item.key}>
-                      <Link
-                        href={item.href}
-                        onClick={closeAll}
-                        aria-current={isActive ? "page" : undefined}
-                        className="flex min-h-12 items-center gap-3 rounded-xl px-3 text-base font-medium text-(--tp) no-underline transition-colors hover:bg-(--pale) active:bg-(--bgm) aria-[current=page]:bg-(--pale) aria-[current=page]:text-(--p)"
-                      >
-                        {item.icon ? (
-                          <item.icon size={18} className="shrink-0" />
-                        ) : (
-                          <span className="size-[18px]" />
-                        )}
-                        <span className="truncate">
-                          {t(item.tkey || `shell.${item.key}`)}
-                        </span>
-                      </Link>
-                    </li>
+                    <Link
+                      key={item.key}
+                      href={item.href}
+                      onClick={closeAll}
+                      aria-current={isActive ? "page" : undefined}
+                      className="flex min-h-12 items-center gap-3 rounded-xl px-3 text-base font-medium text-(--tp) no-underline transition-colors hover:bg-(--pale) active:bg-(--bgm) aria-[current=page]:bg-(--pale) aria-[current=page]:text-(--p)"
+                    >
+                      {item.icon ? (
+                        <item.icon size={18} className="shrink-0" />
+                      ) : (
+                        <span className="size-[18px]" />
+                      )}
+                      <span className="truncate">
+                        {t(item.tkey || `shell.${item.key}`)}
+                      </span>
+                    </Link>
                   );
                 })}
-              </ul>
+              </div>
 
               <div className="mt-3 border-t border-(--bd)" />
 
