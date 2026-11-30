@@ -3,6 +3,7 @@ import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import auth from '../middleware/auth.js';
 import { validate } from '../validation/validate.js';
+import Expense from '../models/Expense.js';
 import { resolveHistoryWindow } from '../middleware/privacy.js';
 import { idempotent } from '../middleware/idempotency.js';
 import { deprecate } from '../middleware/deprecate.js';
@@ -25,6 +26,19 @@ import {
 const expenseRouter = express.Router();
 expenseRouter.use(auth);
 
+// Legacy /entry/:id routes carry no groupId in the URL. Resolve it from the
+// expense record so group-scoped guards (requireGroupRole / allowSelfOrAdmin)
+// can run.
+const resolveExpenseGroup = async (req, res, next) => {
+    try {
+        const expense = await Expense.findById(req.params.id);
+        if (!expense) return res.status(404).json({ msg: 'Expense not found' });
+        req.params.groupId = String(expense.groupId);
+        req.expense = expense;
+        next();
+    } catch (err) { next(err); }
+};
+
 // Import uploads: in-memory only, 5 MB cap, 10 imports / 15 min / IP.
 const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 const importLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false });
@@ -42,7 +56,7 @@ expenseRouter.get('/:groupId', validate(expenseFilterQuerySchema, 'query'), requ
 expenseRouter.get('/:groupId/:month', validate(monthParamSchema, 'params'), requireGroupRole('member'), getExpensesByMonth);
 
 // DELETE /api/expenses/entry/:id — payer or group admin
-expenseRouter.delete('/entry/:id', deprecate({ successor: '/api/expenses/groups/:groupId/expenses', sunsetDate: process.env.LEGACY_SUNSET_DATE }), validate(idParamSchema, 'params'), requireGroupRole('member'), allowSelfOrAdmin, deleteExpense);
+expenseRouter.delete('/entry/:id', deprecate({ successor: '/api/expenses/groups/:groupId/expenses', sunsetDate: process.env.LEGACY_SUNSET_DATE }), validate(idParamSchema, 'params'), resolveExpenseGroup, requireGroupRole('member'), allowSelfOrAdmin, deleteExpense);
 
 // ---------- Expenses (workflow) ----------
 expenseRouter.get('/groups/:groupId/expenses', validate(groupIdParam, 'params'), requireGroupRoleV2('member'), validate(listExpenseQuery, 'query'), listExpenses);

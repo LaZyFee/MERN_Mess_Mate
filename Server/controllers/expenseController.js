@@ -487,11 +487,12 @@ export const getExpensesByMonth = async (req, res, next) => {
 };
 
 // DELETE /api/expenses/entry/:id — payer or group admin
+// groupId is resolved from the expense record by resolveExpenseGroup (the URL has no :groupId).
 export const deleteExpense = [
     validate(idParamSchema, 'params'),
     async (req, res, next) => {
         try {
-            const expense = await Expense.findById(req.params.id);
+            const expense = req.expense ?? (await Expense.findById(req.params.id));
             if (!expense) return res.status(404).json({ msg: 'Expense not found' });
             await ensureOpen({ groupId: expense.groupId, month: expense.month || monthOf(expense.date) });
 

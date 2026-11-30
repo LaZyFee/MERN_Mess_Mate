@@ -136,7 +136,7 @@ export default function InboxBell() {
         isRound
         ariaLabel="Open notifications"
         onClick={() => setOpen((v) => !v)}
-        className="relative p-2"
+        className="relative p-3 "
       >
         <LuBell size={18} />
         {count > 0 && (

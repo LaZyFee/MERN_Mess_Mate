@@ -4,6 +4,7 @@ import {
     createGuestMeal, listGuestMeals, previewBulkMeals, applyBulkMeals,
     previewAbsence, applyAbsence, getTomorrowHeadcount, getBazarForecast,
 } from '../controllers/mealController.js';
+import Meal from '../models/Meal.js';
 import auth from '../middleware/auth.js';
 import { requireGroupRole, allowSelfOrAdmin } from '../middleware/roles.js';
 import { resolveHistoryWindow } from '../middleware/privacy.js';
@@ -13,6 +14,19 @@ import { deprecate } from '../middleware/deprecate.js';
 
 const router = express.Router();
 router.use(auth);
+
+// Legacy /entry/:id routes carry no groupId in the URL. Resolve it from the
+// meal record so group-scoped guards (requireGroupRole / allowSelfOrAdmin)
+// can run. (Doc: "The group is resolved from the meal record, not the URL.")
+const resolveMealGroup = async (req, res, next) => {
+    try {
+        const meal = await Meal.findById(req.params.id);
+        if (!meal) return res.status(404).json({ msg: 'Meal entry not found' });
+        req.params.groupId = String(meal.groupId);
+        req.meal = meal;
+        next();
+    } catch (err) { next(err); }
+};
 
 // Daily meal slot entry uses explicit state and integer portion subunits.
 router.post('/:groupId', validate(objectIdParamSchema, 'params'), requireGroupRole('member'), addMeal);
@@ -39,6 +53,6 @@ router.get('/:groupId/headcount/tomorrow', validate(headcountQuerySchema, 'query
 router.get('/:groupId/:month', validate(monthParamSchema, 'params'), requireGroupRole('member'), getMealsByMonth);
 
 // DELETE /api/meals/entry/:id — own entry or group admin
-router.delete('/entry/:id', deprecate({ successor: '/api/meals/:groupId', sunsetDate: process.env.LEGACY_SUNSET_DATE }), validate(idParamSchema, 'params'), requireGroupRole('member'), allowSelfOrAdmin, deleteMeal);
+router.delete('/entry/:id', deprecate({ successor: '/api/meals/:groupId', sunsetDate: process.env.LEGACY_SUNSET_DATE }), validate(idParamSchema, 'params'), resolveMealGroup, requireGroupRole('member'), allowSelfOrAdmin, deleteMeal);
 
 export default router;

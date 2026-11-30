@@ -337,11 +337,12 @@ export const getMealsByMonth = [
 ];
 
 // DELETE /api/meals/entry/:id — own entry, or group admin
+// groupId is resolved from the meal record by resolveMealGroup (the URL has no :groupId).
 export const deleteMeal = [
     validate(idParamSchema, 'params'),
     async (req, res, next) => {
         try {
-            const meal = await Meal.findById(req.params.id);
+            const meal = req.meal ?? (await Meal.findById(req.params.id));
             if (!meal) return res.status(404).json({ msg: 'Meal entry not found' });
             await assertPeriodOpen({ groupId: meal.groupId, day: dayString(meal.date) });
 
