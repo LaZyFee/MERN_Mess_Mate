@@ -156,17 +156,18 @@ export default function DutiesClient({ groupId, memberships = [] }) {
         subtitle={`${totalDone}/${duties.length} · ${days}`}
         actions={
           <>
-            <Button size="sm" variant="ghost" isRound ariaLabel={t("stmt.prev")} onClick={() => setMonth(addMonths(month, -1))}>
+            <Button size="sm" variant="outline" isRound ariaLabel={t("stmt.prev")} onClick={() => setMonth(addMonths(month, -1))}>
               <LuChevronLeft size={16} />
             </Button>
             <span className="min-w-[86px] text-center text-[11.5px] font-bold text-(--ts)">
               {new Date(`${month}-01T00:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}
             </span>
-            <Button size="sm" variant="ghost" isRound ariaLabel={t("stmt.next")} onClick={() => setMonth(addMonths(month, 1))}>
+            <Button size="sm" variant="outline" isRound ariaLabel={t("stmt.next")} onClick={() => setMonth(addMonths(month, 1))}>
               <LuChevronRight size={16} />
             </Button>
-            <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load}>
-              <LuRefreshCw size={14} />
+            <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
+            >
+              Refresh
             </Button>
           </>
         }

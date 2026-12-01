@@ -108,8 +108,9 @@ export default function BudgetsPanel({ groupId, categories = [], canEdit = false
       actions={
         <>
           <Input size="sm" type="month" value={month} onChange={(e) => setMonth(e.target.value)} aria-label={t("more.budgetMonth")} className="!w-[132px]" />
-          <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={() => load()}>
-            <LuRefreshCw size={14} />
+          <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={() => load()} rightIcon={<LuRefreshCw size={15} />}
+          >
+            Refresh
           </Button>
         </>
       }
@@ -150,10 +151,10 @@ export default function BudgetsPanel({ groupId, categories = [], canEdit = false
                 </span>
                 <span
                   className={`shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wide ${line.status === "over"
-                      ? "bg-(--danger-bg) text-(--danger)"
-                      : line.status === "near"
-                        ? "bg-(--warning-bg) text-(--warning)"
-                        : "bg-(--success-bg) text-(--success)"
+                    ? "bg-(--danger-bg) text-(--danger)"
+                    : line.status === "near"
+                      ? "bg-(--warning-bg) text-(--warning)"
+                      : "bg-(--success-bg) text-(--success)"
                     }`}
                 >
                   {t(STATUS_KEY[line.status] || "more.onTrack")}
@@ -175,7 +176,7 @@ export default function BudgetsPanel({ groupId, categories = [], canEdit = false
                     {t("shell.edit")}
                   </Button>
                   {line._id && (
-                    <Button size="sm" className="rounded-lg" variant="ghost" leftIcon={<LuTrash2 size={12} />} onClick={() => remove(line)}>
+                    <Button size="sm" className="rounded-lg" variant="danger" leftIcon={<LuTrash2 size={12} />} onClick={() => remove(line)}>
                       {t("shell.delete")}
                     </Button>
                   )}

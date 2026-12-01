@@ -190,8 +190,9 @@ export default function MenuClient({ groupId, initialPlans = [], canEdit = false
               aria-label={t("board.weekStarting")}
               className="!w-[132px]"
             />
-            <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load}>
-              <LuRefreshCw size={14} />
+            <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
+            >
+              Refresh
             </Button>
           </>
         }

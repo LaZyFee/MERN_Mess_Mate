@@ -127,13 +127,13 @@ export default function HandoverComposer({ groupId, memberships = [], activeHand
                       onChange={(event) => setTask(task.key, event.target.value)}
                     />
                   </div>
-                  <Button size="md" variant="ghost" isRound ariaLabel={t("shell.delete")} onClick={() => removeTask(task.key)}>
+                  <Button size="md" variant="danger" isRound ariaLabel={t("shell.delete")} onClick={() => removeTask(task.key)}>
                     <LuTrash2 size={14} />
                   </Button>
                 </div>
               ))}
             </div>
-            <Button size="sm" variant="ghost" className="mt-1.5 rounded-full" leftIcon={<LuPlus size={13} />} onClick={addTask}>
+            <Button size="sm" variant="primary" className="mt-1.5 rounded-full" leftIcon={<LuPlus size={13} />} onClick={addTask}>
               {t("exp.addLine")}
             </Button>
           </div>

@@ -122,7 +122,7 @@ export default function ExplainBillDrawer({ groupId, month, membershipId = null,
         </div>
       ) : null}
 
-      <Button size="md" variant="ghost" isFullWidth className="mt-3 rounded-xl" onClick={onClose}>
+      <Button size="md" variant="danger" isFullWidth className="mt-3 rounded-xl" onClick={onClose}>
         {t("shell.close")}
       </Button>
     </Modal>

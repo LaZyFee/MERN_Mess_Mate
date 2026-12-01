@@ -191,7 +191,7 @@ export default function TicketThreadClient({ ticketId, initialTicket, initialMes
             </Button>
           )}
           {permissions?.canClose && !isClosed && (
-            <Button size="sm" variant="ghost" onClick={() => setConfirm("close")}>Close ticket</Button>
+            <Button size="sm" variant="danger" onClick={() => setConfirm("close")}>Close ticket</Button>
           )}
         </div>
 

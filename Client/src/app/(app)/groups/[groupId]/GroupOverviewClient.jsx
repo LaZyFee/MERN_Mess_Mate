@@ -28,6 +28,9 @@ import { useMoney } from "@/lib/hooks/useMoney";
 import { EmptyState, LedgerRow, SectionCard } from "./GroupUI";
 import BoardWidget from "./BoardWidget";
 import BazarForecastCard from "./BazarForecastCard";
+import MessDailyTable from "./MessDailyTable";
+import { useGroup } from "./GroupShell";
+import { SLOT_KEYS } from "./meals/mealsShared";
 
 const CLOSING_TONE = { owes: "danger", receives: "success", settled: "default" };
 
@@ -43,8 +46,19 @@ function QuickLink({ href, icon: Icon, label }) {
   );
 }
 
-export default function GroupOverviewClient({ initialDash, groupId, initialBoard = null }) {
+export default function GroupOverviewClient({
+  initialDash,
+  groupId,
+  initialBoard = null,
+  initialMeals = [],
+  initialBazar = [],
+  profileId,
+}) {
   const t = useT();
+  const { group, memberships } = useGroup() || {};
+  const enabledSlots = (group?.mealSlots?.length ? group.mealSlots : SLOT_KEYS).filter((slot) =>
+    SLOT_KEYS.includes(slot),
+  );
   const { lang, fmt, n } = useMoney();
   const dash = initialDash || {};
   const period = dash.period || {};
@@ -115,6 +129,18 @@ export default function GroupOverviewClient({ initialDash, groupId, initialBoard
           </div>
         </div>
       </section>
+
+      {/* ── Mess daily meal list: days × members, meal + bazar ── */}
+      {dash.month && (
+        <MessDailyTable
+          month={dash.month}
+          meals={initialMeals}
+          bazar={initialBazar}
+          memberships={memberships}
+          enabledSlots={enabledSlots}
+          profileId={profileId}
+        />
+      )}
 
       {/* ── Needs attention (only when something does) ───────── */}
       {(awaiting > 0 || payables > 0) && (

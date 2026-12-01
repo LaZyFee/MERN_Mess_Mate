@@ -101,8 +101,9 @@ export default function InboxClient({ initialNotifications = [], initialNextCurs
           <p className="mt-2 text-sm text-(--brand-mute)">{t("inbox.summary", { unread: n(unread), loaded: n(items.length) })}</p>
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={() => load(filter)}>
-            <LuRefreshCw size={15} />
+          <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={() => load(filter)} rightIcon={<LuRefreshCw size={15} />}
+          >
+            Refresh
           </Button>
           <Button size="sm" variant="outline" leftIcon={<LuCheckCheck size={14} />} onClick={markAll} isDisabled={unread === 0}>
             {t("inbox.markAllRead")}

@@ -74,8 +74,9 @@ export default function BazarForecastCard({ groupId, initialForecast = null }) {
           </span>
           <span className="truncate">{t("forecast.title")}</span>
         </h2>
-        <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={() => load()}>
-          <LuRefreshCw size={14} />
+        <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={() => load()} rightIcon={<LuRefreshCw size={15} />}
+        >
+          Refresh
         </Button>
       </header>
 

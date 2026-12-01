@@ -137,9 +137,7 @@ export default function RosterPanel({ groupId, memberships = [], initialRosters 
         subtitle={`${rosters.length}`}
         actions={
           <>
-            <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load}>
-              <LuRefreshCw size={14} />
-            </Button>
+            <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} leftIcon={<LuRefreshCw size={14} />} />
             <Button size="sm" className="rounded-full" leftIcon={<LuPlus size={13} />} onClick={() => setEditing(emptyRoster(memberships))}>
               {t("shell.add")}
             </Button>
@@ -197,7 +195,7 @@ export default function RosterPanel({ groupId, memberships = [], initialRosters 
                   <Button
                     size="sm"
                     className="rounded-lg"
-                    variant="ghost"
+                    variant="outline"
                     leftIcon={<LuCalendarPlus size={12} />}
                     isLoading={busy === `extend-${roster._id}`}
                     onClick={() => extend(roster)}
@@ -259,10 +257,10 @@ export default function RosterPanel({ groupId, memberships = [], initialRosters 
                         {index + 1}. {memberLabel(membership) || membershipId}
                       </span>
                       <span className="flex shrink-0 gap-1">
-                        <Button size="sm" variant="ghost" isRound ariaLabel="Move up" onClick={() => move(index, -1)}>
+                        <Button size="sm" variant="outline" isRound ariaLabel="Move up" onClick={() => move(index, -1)}>
                           <LuArrowUp size={13} />
                         </Button>
-                        <Button size="sm" variant="ghost" isRound ariaLabel="Move down" onClick={() => move(index, 1)}>
+                        <Button size="sm" variant="outline" isRound ariaLabel="Move down" onClick={() => move(index, 1)}>
                           <LuArrowDown size={13} />
                         </Button>
                       </span>

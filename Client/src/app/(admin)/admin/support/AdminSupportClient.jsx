@@ -196,8 +196,9 @@ export default function AdminSupportClient({ initialTickets = [], initialCursor 
             <Button type="submit" variant="primary" size="sm" isLoading={loading} leftIcon={<LuSearch size={13} />} ariaLabel="Search queue">
               Go
             </Button>
-            <Button type="button" size="sm" variant="ghost" isRound ariaLabel="Reload queue" onClick={() => load(filters)}>
-              <LuRefreshCw size={13} />
+            <Button type="button" size="sm" variant="outline" isRound ariaLabel="Reload queue" onClick={() => load(filters)} rightIcon={<LuRefreshCw size={15} />}
+            >
+              Refresh
             </Button>
           </div>
         </form>

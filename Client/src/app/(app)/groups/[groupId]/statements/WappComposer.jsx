@@ -245,7 +245,7 @@ export default function WappComposer({ groupId, statement, groupName, initialMem
         header={editing ? `${t("wapp.editorTitle")} — ${editing.displayName}` : ""}
         footer={
           <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-end">
-            <Button variant="ghost" size="md" leftIcon={<LuX size={14} />} onClick={closeEditor}>
+            <Button variant="danger" size="md" leftIcon={<LuX size={14} />} onClick={closeEditor}>
               {t("wapp.cancel")}
             </Button>
             <Button variant="outline" size="md" leftIcon={<LuDownload size={14} />} onClick={reset}>

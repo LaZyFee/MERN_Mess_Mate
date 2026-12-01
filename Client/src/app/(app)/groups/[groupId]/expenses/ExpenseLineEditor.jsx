@@ -124,7 +124,7 @@ export default function ExpenseLineEditor({ lines, memberships, categories, onCh
               </p>
               {lines.length > 1 && (
                 <Button
-                  variant="ghost"
+                  variant="danger"
                   size="sm"
                   isRound
                   ariaLabel={`${t("exp.line")} ${index + 1}`}

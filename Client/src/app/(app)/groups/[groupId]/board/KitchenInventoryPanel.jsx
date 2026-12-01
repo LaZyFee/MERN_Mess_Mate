@@ -166,8 +166,9 @@ export default function KitchenInventoryPanel({ groupId, initialItems = [] }) {
                 {lowCount}
               </Badge>
             )}
-            <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load}>
-              <LuRefreshCw size={14} />
+            <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
+            >
+              Refresh
             </Button>
             <Button size="sm" variant="outline" className="rounded-full" leftIcon={<LuPlus size={13} />} onClick={() => setForm({ ...EMPTY })}>
               {t("shell.add")}
@@ -220,7 +221,7 @@ export default function KitchenInventoryPanel({ groupId, initialItems = [] }) {
                       >
                         <LuPencil size={13} />
                       </Button>
-                      <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.delete")} isLoading={busy === item._id} onClick={() => remove(item)}>
+                      <Button size="sm" variant="danger" isRound ariaLabel={t("shell.delete")} isLoading={busy === item._id} onClick={() => remove(item)}>
                         <LuTrash2 size={13} />
                       </Button>
                     </div>

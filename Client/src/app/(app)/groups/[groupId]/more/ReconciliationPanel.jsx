@@ -125,8 +125,9 @@ export default function ReconciliationPanel({ groupId }) {
       title={t("recon.title")}
       subtitle={fmt(totalFunds)}
       actions={
-        <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.refresh")} onClick={load}>
-          <LuRefreshCw size={14} />
+        <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.refresh")} onClick={load} rightIcon={<LuRefreshCw size={15} />}
+        >
+          Refresh
         </Button>
       }
     >

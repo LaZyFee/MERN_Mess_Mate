@@ -121,13 +121,14 @@ export default function BoardWidget({ groupId, initialBoard, canAct = true }) {
           </Link>
           <Button
             size="sm"
-            variant="ghost"
+            variant="outline"
             isRound
             ariaLabel={t("shell.refresh")}
             isLoading={loading}
             onClick={refresh}
+            rightIcon={<LuRefreshCw size={15} />}
           >
-            <LuRefreshCw size={14} />
+            Refresh
           </Button>
         </div>
       </header>

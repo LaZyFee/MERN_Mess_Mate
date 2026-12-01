@@ -59,7 +59,7 @@ export default function TicketContextPanel({ owner, memberships, ticket, busy, o
         <p className="mt-2 text-[10px] text-(--tm)">
           Assignee: {ticket.assignedAdminId ? "assigned" : "unassigned"}
         </p>
-        <Button size="xs" variant="ghost" className="mt-1" isDisabled={Boolean(busy)} onClick={onClearAssignee}>
+        <Button size="xs" variant="outline" className="mt-1" isDisabled={Boolean(busy)} onClick={onClearAssignee}>
           Clear assignment
         </Button>
         {ticket.firstResponseDueAt && (

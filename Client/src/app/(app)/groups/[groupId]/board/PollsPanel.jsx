@@ -211,8 +211,9 @@ export default function PollsPanel({ groupId, initialPolls = [], canManage = fal
         subtitle={n(polls.length)}
         actions={
           <>
-            <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load}>
-              <LuRefreshCw size={14} />
+            <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
+            >
+              Refresh
             </Button>
             <Button variant="primary" size="sm" className="rounded-full" leftIcon={<LuPlus size={13} />} onClick={() => setOpen(true)}>
               {t("shell.add")}
@@ -267,7 +268,7 @@ export default function PollsPanel({ groupId, initialPolls = [], canManage = fal
             />
           ))}
           {options.length < 6 && (
-            <Button size="sm" variant="ghost" className="rounded-full" leftIcon={<LuPlus size={13} />} onClick={() => setOptions((prev) => [...prev, ""])}>
+            <Button size="sm" variant="primary" className="rounded-full" leftIcon={<LuPlus size={13} />} onClick={() => setOptions((prev) => [...prev, ""])}>
               {t("exp.addLine")}
             </Button>
           )}

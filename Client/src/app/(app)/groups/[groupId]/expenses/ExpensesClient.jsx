@@ -160,12 +160,13 @@ export default function ExpensesClient({
                             {activeFilterCount > 0 && <span className="tabular-nums">· {n(activeFilterCount)}</span>}
                         </button>
                         {activeFilterCount > 0 && (
-                            <Button size="sm" variant="ghost" leftIcon={<LuX size={13} />} onClick={clearFilters}>
+                            <Button size="sm" variant="danger" leftIcon={<LuX size={13} />} onClick={clearFilters}>
                                 {t("exp.clear")}
                             </Button>
                         )}
-                        <Button size="sm" variant="ghost" isRound ariaLabel={t("exp.refresh")} isLoading={loading} onClick={reload}>
-                            <LuRefreshCw size={15} />
+                        <Button size="sm" variant="outline" isRound ariaLabel={t("exp.refresh")} isLoading={loading} onClick={reload} rightIcon={<LuRefreshCw size={15} />}
+                        >
+                            Refresh
                         </Button>
                         {canTreasurer && (
                             <Button size="sm" variant="outline" className="ml-auto rounded-full" leftIcon={<LuFileSpreadsheet size={14} />} onClick={() => setImportOpen(true)}>

@@ -157,7 +157,7 @@ export default function InboxBell() {
             <div className="flex items-center justify-between gap-2 border-b border-(--bd) px-4 py-3">
               <h2 className="text-sm font-bold text-(--tp)">Notifications</h2>
               <div className="flex items-center gap-1">
-                <Button size="sm" variant="ghost" leftIcon={<LuCheckCheck size={14} />} onClick={markAll} isDisabled={count === 0}>
+                <Button size="sm" variant="primary" leftIcon={<LuCheckCheck size={14} />} onClick={markAll} isDisabled={count === 0}>
                   Read all
                 </Button>
               </div>

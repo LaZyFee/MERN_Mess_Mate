@@ -84,7 +84,7 @@ export default function SessionsPanel({ initialSessions = [] }) {
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-lg font-bold text-(--tp)">Active sessions</h2>
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="ghost" size="sm" leftIcon={<LuRefreshCw size={15} />} onClick={load} isDisabled={loading}>
+          <Button variant="outline" size="sm" leftIcon={<LuRefreshCw size={15} />} onClick={load} isDisabled={loading}>
             Refresh
           </Button>
           {sessions.length > 1 && (
@@ -110,12 +110,12 @@ export default function SessionsPanel({ initialSessions = [] }) {
             >
               <span className="[color:var(--tm)] shrink-0">{deviceIcon(s.userAgent)}</span>
               <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm font-semibold text-(--tp)">
                     {s.deviceName || s.userAgent?.slice(0, 64) || "Unknown device"}
                   </span>
                   {s.isCurrent && (
-                <Badge variant="success" colorScheme="subtle" size="sm" isRounded>This device</Badge>
+                    <Badge variant="success" colorScheme="subtle" size="sm" isRounded>This device</Badge>
                   )}
                 </div>
                 <div className="mt-1 break-all text-xs text-(--tm)">

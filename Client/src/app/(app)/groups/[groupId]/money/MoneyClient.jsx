@@ -154,13 +154,13 @@ export default function MoneyClient({
               {activeFilterCount > 0 && <span className="tabular-nums">· {n(activeFilterCount)}</span>}
             </button>
             {activeFilterCount > 0 && (
-              <Button size="sm" variant="ghost" leftIcon={<LuX size={13} />} onClick={() => applyFilters({ status: "", kind: "" })}>
+              <Button size="sm" variant="danger" leftIcon={<LuX size={13} />} onClick={() => applyFilters({ status: "", kind: "" })}>
                 {t("exp.clear")}
               </Button>
             )}
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
               isRound
               ariaLabel={t("shell.refresh")}
               isLoading={loading}

@@ -126,7 +126,7 @@ function NoteCard({ groupId, note, canManage, onChanged }) {
                 </span>
                 {!done && (
                   <span className="flex shrink-0 gap-1">
-                    <Button size="sm" className="rounded-lg" variant="ghost" isLoading={busy === `task:${task._id}`} onClick={() => act("task", task._id, "claim")}>
+                    <Button size="sm" className="rounded-lg" variant="primary" isLoading={busy === `task:${task._id}`} onClick={() => act("task", task._id, "claim")}>
                       {t("shell.confirm")}
                     </Button>
                     <Button size="sm" className="rounded-lg" variant="outline" leftIcon={<LuCheck size={12} />} onClick={() => act("task", task._id, "done")}>
@@ -143,7 +143,7 @@ function NoteCard({ groupId, note, canManage, onChanged }) {
       {note.kind !== "handover" && (
         <Button
           size="sm"
-          variant="ghost"
+          variant="primary"
           className="mt-1.5 rounded-lg"
           leftIcon={<LuEye size={13} />}
           isLoading={busy === "ack"}
@@ -218,8 +218,9 @@ export default function NoticeBoardClient({ groupId, initialNotes = [], canManag
         subtitle={`${visible.length}`}
         actions={
           <>
-            <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load}>
-              <LuRefreshCw size={14} />
+            <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
+            >
+              Refresh
             </Button>
             <Button variant="primary" size="sm" className="rounded-full" leftIcon={<LuPlus size={13} />} onClick={() => setOpen(true)}>
               {t("notice.new")}
