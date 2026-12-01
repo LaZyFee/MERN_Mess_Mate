@@ -166,7 +166,7 @@ export default function KitchenInventoryPanel({ groupId, initialItems = [] }) {
                 {lowCount}
               </Badge>
             )}
-            <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
+            <Button size="sm" variant="outline" ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
             >
               Refresh
             </Button>

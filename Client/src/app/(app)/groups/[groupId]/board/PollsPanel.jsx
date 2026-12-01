@@ -211,7 +211,7 @@ export default function PollsPanel({ groupId, initialPolls = [], canManage = fal
         subtitle={n(polls.length)}
         actions={
           <>
-            <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
+            <Button size="sm" variant="outline" ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
             >
               Refresh
             </Button>

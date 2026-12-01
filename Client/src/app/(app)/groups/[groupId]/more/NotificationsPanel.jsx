@@ -111,7 +111,7 @@ export default function NotificationsPanel({ groupId }) {
           <Button size="sm" variant="outline" className="rounded-full" leftIcon={<LuSend size={13} />} isLoading={busy === "share"} onClick={share}>
             {t("more.share")}
           </Button>
-          <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
+          <Button size="sm" variant="ghost" ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
           >
             Refresh
           </Button>

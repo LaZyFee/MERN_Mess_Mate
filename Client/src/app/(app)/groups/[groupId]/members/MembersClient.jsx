@@ -207,7 +207,7 @@ export default function MembersClient({ initialMembers = [], initialDirectory = 
         subtitle={`${members.length}`}
         actions={
           <>
-            <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
+            <Button size="sm" variant="outline" ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
             >
               Refresh
             </Button>

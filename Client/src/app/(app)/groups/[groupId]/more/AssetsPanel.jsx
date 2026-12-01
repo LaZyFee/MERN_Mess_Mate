@@ -116,7 +116,7 @@ export default function AssetsPanel({ groupId, canManage = false, memberships = 
         title={t("more.depositAssets")}
         subtitle={`${assets.length}`}
         actions={
-          <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
+          <Button size="sm" variant="outline" ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
           >
             Refresh
             <LuRefreshCw size={14} />

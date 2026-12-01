@@ -214,7 +214,7 @@ export default function DisputesPanel({ groupId, canManage }) {
           <Button size="sm" variant="outline" className="rounded-full" leftIcon={<LuPlus size={13} />} onClick={() => setCreating((v) => !v)} aria-expanded={creating}>
             {t("shell.add")}
           </Button>
-          <Button size="sm" variant="ghost" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
+          <Button size="sm" variant="ghost" ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
           >
             Refresh
           </Button>

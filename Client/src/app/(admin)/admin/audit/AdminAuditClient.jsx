@@ -64,7 +64,7 @@ export default function AdminAuditClient({ initialEvents = [] }) {
         <Button type="submit" variant="primary" isLoading={loading} leftIcon={<LuSearch size={14} />} ariaLabel="Filter audit feed">
           Filter
         </Button>
-        <Button type="button" variant="outline" isRound ariaLabel="Reload audit feed" onClick={() => load(action.trim())} rightIcon={<LuRefreshCw size={15} />}
+        <Button type="button" variant="outline" ariaLabel="Reload audit feed" onClick={() => load(action.trim())} rightIcon={<LuRefreshCw size={15} />}
         >
           Refresh
         </Button>

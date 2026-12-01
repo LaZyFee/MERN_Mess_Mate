@@ -22,7 +22,7 @@ export default function StatementList({ statements, activeMonth, onSelect, loadi
       title={t("stmt.tabStatements")}
       actions={
         onRefresh && (
-          <Button variant="outline" size="sm" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={onRefresh} rightIcon={<LuRefreshCw size={15} />}
+          <Button variant="outline" size="sm" ariaLabel={t("shell.refresh")} isLoading={loading} onClick={onRefresh} rightIcon={<LuRefreshCw size={15} />}
           >
             Refresh
           </Button>

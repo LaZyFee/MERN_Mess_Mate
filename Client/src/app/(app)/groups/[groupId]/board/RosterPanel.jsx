@@ -137,7 +137,7 @@ export default function RosterPanel({ groupId, memberships = [], initialRosters 
         subtitle={`${rosters.length}`}
         actions={
           <>
-            <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} leftIcon={<LuRefreshCw size={14} />} />
+            <Button size="sm" variant="outline" ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} leftIcon={<LuRefreshCw size={14} />} />
             <Button size="sm" className="rounded-full" leftIcon={<LuPlus size={13} />} onClick={() => setEditing(emptyRoster(memberships))}>
               {t("shell.add")}
             </Button>

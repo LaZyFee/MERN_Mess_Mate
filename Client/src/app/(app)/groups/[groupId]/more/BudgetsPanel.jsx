@@ -108,7 +108,7 @@ export default function BudgetsPanel({ groupId, categories = [], canEdit = false
       actions={
         <>
           <Input size="sm" type="month" value={month} onChange={(e) => setMonth(e.target.value)} aria-label={t("more.budgetMonth")} className="!w-[132px]" />
-          <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={() => load()} rightIcon={<LuRefreshCw size={15} />}
+          <Button size="sm" variant="outline" ariaLabel={t("shell.refresh")} isLoading={loading} onClick={() => load()} rightIcon={<LuRefreshCw size={15} />}
           >
             Refresh
           </Button>

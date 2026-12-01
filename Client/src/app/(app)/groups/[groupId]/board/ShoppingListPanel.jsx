@@ -169,7 +169,7 @@ export default function ShoppingListPanel({ groupId, initialList = null, initial
         title={t("board.shopping")}
         subtitle={`${n(openCount)} · ${fmt(estimate)}`}
         actions={
-          <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
+          <Button size="sm" variant="outline" ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
           >
             Refresh
           </Button>
@@ -238,7 +238,7 @@ export default function ShoppingListPanel({ groupId, initialList = null, initial
                       }}
                     />
                   </div>
-                  <Button size="sm" variant="danger" isRound ariaLabel={t("shell.delete")} isLoading={busy === item._id} onClick={() => removeItem(item)}>
+                  <Button size="sm" variant="danger" ariaLabel={t("shell.delete")} isLoading={busy === item._id} onClick={() => removeItem(item)}>
                     <LuTrash2 size={13} />
                   </Button>
                 </li>

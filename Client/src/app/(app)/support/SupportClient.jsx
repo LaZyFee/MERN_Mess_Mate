@@ -143,8 +143,8 @@ export default function SupportClient({ initialTickets = [], initialHasMore = fa
   return (
     <div className="flex flex-col gap-4 px-4 py-6 sm:px-6 sm:py-9">
       <div className="mt-5 flex items-center gap-2">
-        <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={() => load()}>
-          {t("shell.refresh")} <LuRefreshCw size={15} />
+        <Button size="sm" variant="outline" ariaLabel={t("shell.refresh")} isLoading={loading} onClick={() => load()} rightIcon={<LuRefreshCw size={15} />}>
+          {t("shell.refresh")}
         </Button>
         <Button variant="primary" size="sm" leftIcon={<LuPlus size={14} />} onClick={() => setCreating(true)}>
           {t("support.newTicket")}

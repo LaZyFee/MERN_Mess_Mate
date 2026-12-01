@@ -136,7 +136,7 @@ export default function AdminUsersClient({ initialUsers = [], initialCursor = nu
         <Button type="submit" variant="primary" isLoading={loading} leftIcon={<LuSearch size={14} />} ariaLabel="Search users">
           Search
         </Button>
-        <Button type="button" variant="outline" isRound ariaLabel="Reload users" onClick={() => load(query.trim())} rightIcon={<LuRefreshCw size={15} />}
+        <Button type="button" variant="outline" ariaLabel="Reload users" onClick={() => load(query.trim())} rightIcon={<LuRefreshCw size={15} />}
         >
           Refresh
         </Button>

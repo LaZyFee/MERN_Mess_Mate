@@ -164,7 +164,7 @@ export default function ExpensesClient({
                                 {t("exp.clear")}
                             </Button>
                         )}
-                        <Button size="sm" variant="outline" isRound ariaLabel={t("exp.refresh")} isLoading={loading} onClick={reload} rightIcon={<LuRefreshCw size={15} />}
+                        <Button size="sm" variant="outline" ariaLabel={t("exp.refresh")} isLoading={loading} onClick={reload} rightIcon={<LuRefreshCw size={15} />}
                         >
                             Refresh
                         </Button>

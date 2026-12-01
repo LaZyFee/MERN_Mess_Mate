@@ -104,7 +104,7 @@ export default function AdminGroupsClient({ initialGroups = [], initialQuery = "
         <Button type="submit" variant="primary" isLoading={loading} leftIcon={<LuSearch size={14} />} ariaLabel="Search groups">
           Search
         </Button>
-        <Button type="button" variant="outline" isRound ariaLabel="Reload groups" onClick={() => load(query.trim())} rightIcon={<LuRefreshCw size={15} />}
+        <Button type="button" variant="outline" ariaLabel="Reload groups" onClick={() => load(query.trim())} rightIcon={<LuRefreshCw size={15} />}
         >
           Refresh
         </Button>

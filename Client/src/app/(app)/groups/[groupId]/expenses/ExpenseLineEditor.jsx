@@ -126,7 +126,6 @@ export default function ExpenseLineEditor({ lines, memberships, categories, onCh
                 <Button
                   variant="danger"
                   size="sm"
-                  isRound
                   ariaLabel={`${t("exp.line")} ${index + 1}`}
                   onClick={() => onChange(lines.filter((_, i) => i !== index))}
                 >

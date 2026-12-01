@@ -87,7 +87,7 @@ export default function ChartsClient({ groupId, initialStats, initialMonth }) {
         title={t("charts.rangeLabel")}
         subtitle={granularity === "month" ? formatMonth(month, lang) : year}
         actions={
-          <Button size="sm" variant="outline" isRound ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
+          <Button size="sm" variant="outline" ariaLabel={t("shell.refresh")} isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
           >
             Refresh
           </Button>

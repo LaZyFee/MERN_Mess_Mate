@@ -122,7 +122,6 @@ export default function BoardWidget({ groupId, initialBoard, canAct = true }) {
           <Button
             size="sm"
             variant="outline"
-            isRound
             ariaLabel={t("shell.refresh")}
             isLoading={loading}
             onClick={refresh}

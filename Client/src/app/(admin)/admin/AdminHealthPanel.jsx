@@ -56,7 +56,7 @@ export default function AdminHealthPanel({ initialHealth = null }) {
           <span className="flex items-center gap-1.5 text-sm font-bold text-(--tp)">
             <LuHeartPulse size={15} /> Operations health
           </span>
-          <Button size="sm" variant="outline" isRound ariaLabel="Refresh health" isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
+          <Button size="sm" variant="outline" ariaLabel="Refresh health" isLoading={loading} onClick={load} rightIcon={<LuRefreshCw size={15} />}
           >
             Refresh
           </Button>

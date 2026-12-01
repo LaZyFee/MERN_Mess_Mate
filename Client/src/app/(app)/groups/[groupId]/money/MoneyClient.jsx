@@ -161,7 +161,6 @@ export default function MoneyClient({
             <Button
               size="sm"
               variant="outline"
-              isRound
               ariaLabel={t("shell.refresh")}
               isLoading={loading}
               onClick={() => {
