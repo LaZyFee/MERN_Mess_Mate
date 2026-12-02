@@ -5,6 +5,7 @@ import {
     previewAbsence, applyAbsence, getTomorrowHeadcount, getBazarForecast,
 } from '../controllers/mealController.js';
 import Meal from '../models/Meal.js';
+import Membership from '../models/Membership.js';
 import auth from '../middleware/auth.js';
 import { requireGroupRole, allowSelfOrAdmin } from '../middleware/roles.js';
 import { resolveHistoryWindow } from '../middleware/privacy.js';
@@ -28,8 +29,24 @@ const resolveMealGroup = async (req, res, next) => {
     } catch (err) { next(err); }
 };
 
+// The legacy guard only knows about the embedded members list; the v2 role
+// (owner/manager on Membership) lives elsewhere. Load the requester's active
+// Membership so the controller can authorise "edit on behalf of" writes.
+const resolveGroupContext = async (req, res, next) => {
+    try {
+        req.myMembership = await Membership.findOne({
+            groupId: req.params.groupId,
+            user: req.user.id,
+            startDate: { $lte: new Date() },
+            $or: [{ endDate: null }, { endDate: { $gt: new Date() } }],
+        }).sort({ startDate: -1 }).lean();
+        next();
+    } catch (err) { next(err); }
+};
+
 // Daily meal slot entry uses explicit state and integer portion subunits.
-router.post('/:groupId', validate(objectIdParamSchema, 'params'), requireGroupRole('member'), addMeal);
+// `userId` in the body is honoured only for group admins (see addMeal).
+router.post('/:groupId', validate(objectIdParamSchema, 'params'), requireGroupRole('member'), resolveGroupContext, addMeal);
 router.post('/:groupId/guests', validate(objectIdParamSchema, 'params'), requireGroupRole('member'), createGuestMeal);
 router.get('/:groupId/guests', validate(objectIdParamSchema, 'params'), validate(cursorListQuery, 'query'), requireGroupRole('member'), listGuestMeals);
 router.post('/:groupId/bulk/preview', validate(objectIdParamSchema, 'params'), requireGroupRole('admin'), previewBulkMeals);

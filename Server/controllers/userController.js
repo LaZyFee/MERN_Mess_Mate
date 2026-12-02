@@ -83,7 +83,7 @@ export const register = [
                 email,
                 password: hashed,
                 phone,
-                whatsapp: req.body.whatsapp || '',
+                whatsapp: req.body.whatsapp || phone || '',
                 verifyEmailToken: verifyToken,
                 isVerified: false,
                 termsAcceptedAt: now,
@@ -91,7 +91,13 @@ export const register = [
                 emailNotificationsConsentAt: now,
             });
 
-            await sendVerificationEmail(user, verifyToken);
+            // Verification email must NOT fail registration — send it non-fatally.
+            try {
+                await sendVerificationEmail(user, verifyToken);
+            } catch (mailErr) {
+                console.error('[register] verification email failed:', mailErr.message);
+            }
+
             await sendAuthResponse(res, user, 201, req);
         } catch (err) {
             if (err.code === 11000) return res.status(400).json({ msg: 'User already exists' });

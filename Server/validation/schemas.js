@@ -123,6 +123,8 @@ const mealSlotSchema = z.object({
 
 export const mealEntrySchema = z.object({
     date: z.coerce.date().optional(),
+    // Group admins (owner/manager) may record meals for another member.
+    userId: objectIdSchema.optional(),
     slots: z.object({
         breakfast: mealSlotSchema.optional(),
         lunch: mealSlotSchema.optional(),

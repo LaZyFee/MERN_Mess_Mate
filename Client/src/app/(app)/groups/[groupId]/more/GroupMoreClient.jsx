@@ -18,12 +18,13 @@ import {
   LuSlidersHorizontal,
   LuArrowLeft,
   LuShieldAlert,
+  LuUserCog,
 } from "react-icons/lu";
 import { useGroupStore } from "@/lib/store/groupStore";
 import { useT } from "@/lib/i18n/LangProvider";
 import { SectionCard } from "../GroupUI";
 import { useGroup } from "../GroupShell";
-import InviteSection, { CategoriesSection } from "./SettingsSections";
+import InviteSection, { CategoriesSection, MembersSection } from "./SettingsSections";
 import BudgetsPanel from "./BudgetsPanel";
 import NotificationsPanel from "./NotificationsPanel";
 import DisputesPanel from "./DisputesPanel";
@@ -44,6 +45,7 @@ export default function GroupMoreClient({ initialInviteMeta = null, initialCateg
   const sections = useMemo(
     () => [
       { key: "invite", label: t("more.invitePeople"), icon: LuKey, show: isAdmin, group: "access" },
+      { key: "members", label: t("members.title"), icon: LuUserCog, show: isAdmin, group: "access" },
       { key: "categories", label: t("more.expenseCategories"), icon: LuTag, show: isAdmin, group: "access" },
       { key: "budgets", label: t("more.budgets"), icon: LuPiggyBank, show: true, group: "money" },
       { key: "reconciliation", label: t("recon.title"), icon: LuScale, show: isTreasurer, group: "money" },
@@ -72,7 +74,9 @@ export default function GroupMoreClient({ initialInviteMeta = null, initialCateg
   const renderPanel = (key) => {
     switch (key) {
       case "invite":
-        return <InviteSection groupId={groupId} initialMeta={initialInviteMeta} />;
+        return <InviteSection groupId={groupId} initialMeta={initialInviteMeta} initialGroup={context.group} />;
+      case "members":
+        return <MembersSection groupId={groupId} group={context.group} canManage={isAdmin} />;
       case "categories":
         return <CategoriesSection groupId={groupId} initialCategories={initialCategories} />;
       case "budgets":

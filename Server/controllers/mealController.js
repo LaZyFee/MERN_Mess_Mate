@@ -17,6 +17,14 @@ import {
 } from '../services/bazarForecastRules.js';
 
 const SLOT_NAMES = ['breakfast', 'lunch', 'snacks', 'dinner'];
+const GROUP_ADMIN_ROLES = ['owner', 'manager'];
+
+// The requester may write another member's entry only when they hold an admin
+// role (v2 Membership, legacy embedded role) or are the legacy group owner.
+const canEditOthers = (req, group) =>
+    GROUP_ADMIN_ROLES.includes(req.myMembership?.role) ||
+    group?.members?.some((m) => String(m.user?._id || m.user) === String(req.user.id) && m.role === 'admin') ||
+    String(group?.admin?._id || group?.admin) === String(req.user.id);
 
 // Dhaka civil-day helpers — dates are stored at UTC midnight of the local day
 const dayString = (value) => {
@@ -55,7 +63,9 @@ const revisePeriod = async ({ groupId, day }) => {
     if (period) await bumpRevision({ groupId, month });
 };
 
-// POST /api/meals/:groupId — upsert own meal entry for a date (explicit slot states)
+// POST /api/meals/:groupId — upsert a meal entry for a date (explicit slot states).
+// Defaults to the requester's own entry; `userId` lets the mess owner (admin)
+// record meals on behalf of another active member.
 export const addMeal = [
     validate(mealEntrySchema),
     async (req, res, next) => {
@@ -63,15 +73,20 @@ export const addMeal = [
             const day = dayString(req.body.date || new Date());
             await assertPeriodOpen({ groupId: req.params.groupId, day });
             const group = await MessGroup.findById(req.params.groupId).lean();
+            if (!group) return res.status(404).json({ msg: 'Group not found' });
             for (const name of Object.keys(req.body.slots)) {
                 if (!group.mealSlots.includes(name)) return res.status(422).json({ msg: `${name} is not enabled for this group` });
             }
+            const targetUserId = req.body.userId ? String(req.body.userId) : String(req.user.id);
+            if (targetUserId !== String(req.user.id) && !canEditOthers(req, group)) {
+                return res.status(403).json({ msg: 'Only the group admin can edit other members\' meals' });
+            }
             const record = await Meal.findOneAndUpdate(
-                { groupId: req.params.groupId, userId: req.user.id, date: dateAtDay(day) },
-                { $setOnInsert: { groupId: req.params.groupId, userId: req.user.id, date: dateAtDay(day), month: monthOfDay(day) } },
+                { groupId: req.params.groupId, userId: targetUserId, date: dateAtDay(day) },
+                { $setOnInsert: { groupId: req.params.groupId, userId: targetUserId, date: dateAtDay(day), month: monthOfDay(day) } },
                 { upsert: true, new: true, setDefaultsOnInsert: true }
             );
-            updateMealSlots(record, req.body.slots, req.user.id);
+            updateMealSlots(record, req.body.slots, req.user.id, targetUserId === String(req.user.id) ? 'member' : 'admin');
             await record.save();
             await revisePeriod({ groupId: req.params.groupId, day });
             res.status(201).json(record);

@@ -6,20 +6,21 @@
  * The memorable element is the meal-rate panel: the rate is shown as the
  * result of a small ledger (meals counted, expenses approved, money in), so
  * members see where the number comes from, not just the number.
- * Everything else stays quiet: one attention strip only when something needs
- * action, a balances ledger, then the live board and forecast.
+ * Everything else stays quiet: the live meal sheet, one attention strip only
+ * when something needs action, a balances ledger, then the live board and
+ * forecast.
+ *
+ * Streaming: `headOnly` renders just the month/rate card (it needs one API
+ * call), while the extras — the meal sheet, board and cards — render from the
+ * slower month data and stream in afterwards. Both share the same file so the
+ * layout can never drift between the two passes.
  */
 import Link from "next/link";
 import {
   LuArrowRight,
-  LuBanknote,
   LuCircleAlert,
   LuFileText,
-  LuReceipt,
-  LuUtensilsCrossed,
-  LuWallet,
 } from "react-icons/lu";
-import Button from "@/components/shared/Button";
 import Skeleton from "@/components/shared/Skeleton";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { formatMonth } from "@/lib/utils/format";
@@ -34,31 +35,9 @@ import { SLOT_KEYS } from "./meals/mealsShared";
 
 const CLOSING_TONE = { owes: "danger", receives: "success", settled: "default" };
 
-function QuickLink({ href, icon: Icon, label }) {
-  return (
-    <Link
-      href={href}
-      className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-(--bd) bg-(--bgs) px-3 text-[13px] font-semibold text-(--ts) no-underline transition-colors hover:border-(--p)/50 hover:text-(--p) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--p)/50"
-    >
-      <Icon size={15} aria-hidden="true" />
-      {label}
-    </Link>
-  );
-}
-
-export default function GroupOverviewClient({
-  initialDash,
-  groupId,
-  initialBoard = null,
-  initialMeals = [],
-  initialBazar = [],
-  profileId,
-}) {
+/** Month + meal-rate card. Pure view over the dashboard payload. */
+function OverviewHead({ dash: initialDash = {}, groupId }) {
   const t = useT();
-  const { group, memberships } = useGroup() || {};
-  const enabledSlots = (group?.mealSlots?.length ? group.mealSlots : SLOT_KEYS).filter((slot) =>
-    SLOT_KEYS.includes(slot),
-  );
   const { lang, fmt, n } = useMoney();
   const dash = initialDash || {};
   const period = dash.period || {};
@@ -66,82 +45,104 @@ export default function GroupOverviewClient({
   const money = dash.money || {};
   const funds = dash.funds || {};
   const settlement = dash.settlement;
+  const pendingMoney = money.pendingTransactions?.count ?? 0;
+
+  return (
+    <section className="overflow-hidden rounded-3xl border border-(--bd) bg-(--bgs)">
+      <div className="flex items-center justify-between gap-3 border-b border-(--bd) px-4 py-3 sm:px-6">
+        <div className="min-w-0">
+          <h2 className="truncate text-lg font-extrabold tracking-tight text-(--tp)">
+            {dash.month ? formatMonth(dash.month, lang) : t("overview.currentMonth")}
+          </h2>
+          <p className="truncate text-xs text-(--tm)">
+            {t("overview.activeMembers", { count: n(dash.activeMembersCount ?? 0) })} ·{" "}
+            {t("overview.revision", { n: n(period.revision ?? 0) })}
+          </p>
+        </div>
+        <StatusBadge type="period" status={period.state || "open"} />
+      </div>
+
+      <div className="grid gap-0 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="flex flex-col justify-center bg-(--brand-bg) px-4 py-6 text-(--brand-fg) sm:px-6 md:py-8">
+          <p className="text-sm text-(--brand-mute)">{t("overview.mealRate")}</p>
+          <p className="mt-1 truncate text-5xl font-black leading-none tracking-tight tabular-nums text-(--brand-on)">
+            {settlement?.mealRatePoisha != null ? fmt(settlement.mealRatePoisha) : "—"}
+          </p>
+          <p className="mt-3 max-w-xs text-xs leading-relaxed text-(--brand-mute)">
+            {settlement?.isFinalized
+              ? t("overview.statementVersion", { n: n(settlement.version) })
+              : t("overview.draftSettlement")}
+          </p>
+        </div>
+
+        <div className="px-4 py-3 sm:px-6 md:py-5">
+          <LedgerRow
+            label={t("stmt.totalMeals")}
+            value={n(settlement?.totalMeals ?? 0)}
+          />
+          <LedgerRow
+            label={t("overview.approvedExpenses")}
+            hint={t("overview.approvedCount", { count: n(expenses.approved?.count ?? 0) })}
+            value={fmt(expenses.approved?.totalPoisha)}
+          />
+          <LedgerRow
+            label={t("overview.contributions")}
+            hint={pendingMoney ? t("overview.pendingCount", { count: n(pendingMoney) }) : t("overview.allConfirmed")}
+            value={fmt(money.totalContributionsPoisha)}
+          />
+          <LedgerRow
+            label={t("overview.fundAssets")}
+            hint={t("overview.fundAccounts", { count: n(funds.accounts?.length ?? 0) })}
+            value={fmt(funds.totalAssetsPoisha)}
+            emphasis
+            className="mt-1 border-t border-(--bd) pt-2.5"
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Everything below the month card. `headOnly` renders the card alone (first
+ * stream), otherwise the extras with the head passed in remain untouched.
+ */
+export default function GroupOverviewClient({
+  initialDash,
+  groupId,
+  initialBoard = null,
+  initialMeals = [],
+  initialBazar = [],
+  profileId,
+  headOnly = false,
+}) {
+  const t = useT();
+  const { fmt, n } = useMoney();
+  const { group, memberships, myRole } = useGroup() || {};
+  const enabledSlots = (group?.mealSlots?.length ? group.mealSlots : SLOT_KEYS).filter((slot) =>
+    SLOT_KEYS.includes(slot),
+  );
+
+  const dash = initialDash || {};
+  const expenses = dash.expenses || {};
+  const settlement = dash.settlement;
+
+  if (headOnly) {
+    return (
+      <div className="min-w-0 space-y-4">
+        <OverviewHead dash={dash} groupId={groupId} />
+      </div>
+    );
+  }
 
   const submitted = expenses.submitted?.count ?? 0;
   const drafts = expenses.draft?.count ?? 0;
   const awaiting = submitted + drafts;
   const payables = expenses.payablesOutstanding?.totalPoisha ?? 0;
-  const pendingMoney = money.pendingTransactions?.count ?? 0;
   const items = settlement?.items || [];
 
   return (
     <div className="min-w-0 space-y-4">
-      {/* ── Month + meal rate ledger ─────────────────────────── */}
-      <section className="overflow-hidden rounded-3xl border border-(--bd) bg-(--bgs)">
-        <div className="flex items-center justify-between gap-3 border-b border-(--bd) px-4 py-3 sm:px-6">
-          <div className="min-w-0">
-            <h2 className="truncate text-lg font-extrabold tracking-tight text-(--tp)">
-              {dash.month ? formatMonth(dash.month, lang) : t("overview.currentMonth")}
-            </h2>
-            <p className="truncate text-xs text-(--tm)">
-              {t("overview.activeMembers", { count: n(dash.activeMembersCount ?? 0) })} ·{" "}
-              {t("overview.revision", { n: n(period.revision ?? 0) })}
-            </p>
-          </div>
-          <StatusBadge type="period" status={period.state || "open"} />
-        </div>
-
-        <div className="grid gap-0 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <div className="flex flex-col justify-center bg-(--brand-bg) px-4 py-6 text-(--brand-fg) sm:px-6 md:py-8">
-            <p className="text-sm text-(--brand-mute)">{t("overview.mealRate")}</p>
-            <p className="mt-1 truncate text-5xl font-black leading-none tracking-tight tabular-nums text-(--brand-on)">
-              {settlement?.mealRatePoisha != null ? fmt(settlement.mealRatePoisha) : "—"}
-            </p>
-            <p className="mt-3 max-w-xs text-xs leading-relaxed text-(--brand-mute)">
-              {settlement?.isFinalized
-                ? t("overview.statementVersion", { n: n(settlement.version) })
-                : t("overview.draftSettlement")}
-            </p>
-          </div>
-
-          <div className="px-4 py-3 sm:px-6 md:py-5">
-            <LedgerRow
-              label={t("stmt.totalMeals")}
-              value={n(settlement?.totalMeals ?? 0)}
-            />
-            <LedgerRow
-              label={t("overview.approvedExpenses")}
-              hint={t("overview.approvedCount", { count: n(expenses.approved?.count ?? 0) })}
-              value={fmt(expenses.approved?.totalPoisha)}
-            />
-            <LedgerRow
-              label={t("overview.contributions")}
-              hint={pendingMoney ? t("overview.pendingCount", { count: n(pendingMoney) }) : t("overview.allConfirmed")}
-              value={fmt(money.totalContributionsPoisha)}
-            />
-            <LedgerRow
-              label={t("overview.fundAssets")}
-              hint={t("overview.fundAccounts", { count: n(funds.accounts?.length ?? 0) })}
-              value={fmt(funds.totalAssetsPoisha)}
-              emphasis
-              className="mt-1 border-t border-(--bd) pt-2.5"
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* ── Mess daily meal list: days × members, meal + bazar ── */}
-      {dash.month && (
-        <MessDailyTable
-          month={dash.month}
-          meals={initialMeals}
-          bazar={initialBazar}
-          memberships={memberships}
-          enabledSlots={enabledSlots}
-          profileId={profileId}
-        />
-      )}
-
       {/* ── Needs attention (only when something does) ───────── */}
       {(awaiting > 0 || payables > 0) && (
         <SectionCard icon={LuCircleAlert} tone="warning" title={t("overview.awaitingApproval")}>
@@ -170,6 +171,20 @@ export default function GroupOverviewClient({
             />
           )}
         </SectionCard>
+      )}
+
+      {/* ── Mess daily meal list: days × members, meal + bazar ── */}
+      {dash.month && (
+        <MessDailyTable
+          groupId={groupId}
+          month={dash.month}
+          meals={initialMeals}
+          bazar={initialBazar}
+          memberships={memberships}
+          enabledSlots={enabledSlots}
+          profileId={profileId}
+          canEdit={myRole === "owner"}
+        />
       )}
 
       {/* ── Balances ─────────────────────────────────────────── */}
@@ -219,24 +234,29 @@ export default function GroupOverviewClient({
         <BoardWidget groupId={groupId} initialBoard={initialBoard} />
         <BazarForecastCard groupId={groupId} />
       </div>
-      {/* 
-      <div className="flex flex-wrap gap-2">
-        <QuickLink href={`/groups/${groupId}/meals`} icon={LuUtensilsCrossed} label={t("shell.meals")} />
-        <QuickLink href={`/groups/${groupId}/expenses`} icon={LuReceipt} label={t("overview.expenses")} />
-        <QuickLink href={`/groups/${groupId}/money`} icon={LuBanknote} label={t("overview.money")} />
-        <QuickLink href={`/groups/${groupId}/statements`} icon={LuWallet} label={t("overview.statementsLink")} />
-      </div> */}
     </div>
   );
 }
 
-/** Loading placeholder used by `app/(app)/groups/[groupId]/loading.jsx`. */
-export function GroupOverviewSkeleton() {
+/** Fallback for the streaming extras block (meal sheet + board + forecast). */
+export function OverviewExtrasSkeleton() {
   return (
-    <div className="space-y-4">
-      <Skeleton variant="rect" height={220} className="rounded-3xl" />
-      <Skeleton variant="rect" height={180} className="rounded-2xl" />
-      <div className="grid gap-4 lg:grid-cols-2">
+    <div className="min-w-0 space-y-4" role="status" aria-busy="true">
+      <div className="overflow-hidden rounded-2xl border border-(--bd) bg-(--bgs)">
+        <div className="flex items-center gap-2.5 border-b border-(--bd) px-4 py-3">
+          <Skeleton variant="circle" width="17px" height="17px" />
+          <div className="flex-1 space-y-1">
+            <Skeleton variant="text" width="42%" height="0.9rem" />
+            <Skeleton variant="text" width="60%" height="0.7rem" />
+          </div>
+        </div>
+        <div className="space-y-2 p-3">
+          {[1, 2, 3, 4, 5, 6].map((key) => (
+            <Skeleton key={key} variant="rect" height={34} borderRadius={8} />
+          ))}
+        </div>
+      </div>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start">
         <Skeleton variant="rect" height={200} className="rounded-2xl" />
         <Skeleton variant="rect" height={200} className="rounded-2xl" />
       </div>

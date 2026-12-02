@@ -14,6 +14,7 @@ const userBuckets = new Map();
 const userLocks = new Map();
 
 const NOW = () => new Date();
+const FRONTEND = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')[0].trim();
 
 // ------ Join-by-code with limiter ------
 // POST /api/invite/join-by-code  { code, groupId }
@@ -106,8 +107,10 @@ export const createInviteCode = async (req, res, next) => {
         const prefix = inviteCodePrefix(code);
         const expiresAt = new Date(Date.now() + ((ttlDays || 7) * 24 * 3600 * 1000));
 
+        const joinLink = `${FRONTEND}/join?code=${encodeURIComponent(code)}`;
+
         const doc = await InviteCode.create({
-            groupId, codeHash: hash, prefix, expiresAt,
+            groupId, codeHash: hash, prefix, expiresAt, plaintext: code,
             maxUses: maxUses || 20, usedCount: 0, createdBy: req.user.id,
         });
 
@@ -115,31 +118,47 @@ export const createInviteCode = async (req, res, next) => {
 
         res.status(201).json({
             code,
-            inviteLink: `${process.env.FRONTEND_URL || 'http://localhost:5174'}/join/${code}?groupId=${encodeURIComponent(groupId)}`,
+            inviteLink: joinLink,
             expiresAt,
             maxUses: doc.maxUses,
+            expiresInDays: ttlDays || 7,
         });
     } catch (err) { next(err); }
 };
 
-// ------ Get code metadata (no plaintext) ------
+// ------ Get code metadata (owner/manager: includes the active code) ------
 // GET /api/invite/codes/:groupId
+// Members may see the prefix/uses; only owner/manager receives the plaintext -
+// the code is the group's shareable key and only roles that create it can
+// re-share it later (preventing the "regenerate to share" trap).
 export const getInviteCodeMetadata = async (req, res, next) => {
     try {
         const { groupId } = req.params;
+        const membership = await Membership.findOne({
+            groupId, user: req.user.id,
+            $or: [{ endDate: null }, { endDate: { $gt: NOW() } }],
+        }).lean();
+        const group = await MessGroup.findById(groupId).select('admin').lean();
+        const canShare = ['owner', 'manager'].includes(membership?.role) ||
+            String(group?.admin) === String(req.user.id);
+
         const active = await InviteCode.findOne({
             groupId, revokedAt: null, expiresAt: { $gt: NOW() },
-        }).sort({ createdAt: -1 }).lean();
+        }).sort({ createdAt: -1 }).select('+plaintext').lean();
 
         if (!active) {
             return res.status(200).json({ prefix: null, expiresAt: null, usesLeft: 0, active: false });
         }
 
+        const code = canShare ? (active.plaintext || null) : null;
         res.status(200).json({
             prefix: active.prefix,
             expiresAt: active.expiresAt,
+            maxUses: active.maxUses,
             usesLeft: Math.max(0, active.maxUses - active.usedCount),
             active: true,
+            code,
+            inviteLink: code ? `${FRONTEND}/join?code=${encodeURIComponent(code)}` : null,
         });
     } catch (err) { next(err); }
 };

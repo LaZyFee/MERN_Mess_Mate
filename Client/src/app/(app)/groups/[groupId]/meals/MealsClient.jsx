@@ -6,10 +6,11 @@
  *   1. Month card  — month stepper + refresh, entry counts, and one primary
  *                    button: "Add today's meal" (opens the entry modal).
  *   2. View tabs   — My meals (table) / Members grid / Guests / Admin.
- *   3. My meals    — every day of the month × slot columns + Total. Editable
- *                    rows have a pencil (or tap the row); rows past the cutoff
- *                    show a lock. There is no delete — a slot can be cleared
- *                    back to "Not set" inside the modal.
+ *   3. My meals    — every day of the month × slot columns + Total. The pencil
+ *                    affordance is currently switched off there (`canEdit`),
+ *                    and editing happens from the owner's mess daily sheet on
+ *                    the overview, which can also edit any member's row.
+ *                    In the modal a slot can be cleared back to "Not set".
  *
  * All colours are theme variables; strings go through i18n; feedback via toasts.
  */
@@ -60,6 +61,7 @@ export default function MealsClient({
   const [view, setView] = useState("mine");
   const [editorDate, setEditorDate] = useState(null); // null = modal closed
   const [lastEditorDate, setLastEditorDate] = useState(today); // keeps content during close animation
+  const [editorMemberId, setEditorMemberId] = useState(""); // "" = the signed-in member
 
   const enabledSlots = useMemo(
     () =>
@@ -100,6 +102,36 @@ export default function MealsClient({
     });
     return map;
   }, [meals, profileId]);
+
+  // Group admins can record meals for any active member; `${userId}|${date}` → meal.
+  const tenantOptions = useMemo(
+    () =>
+      canAdminMeals
+        ? (initialMemberships ?? [])
+            .filter((membership) => membership?.userId && !membership.leftAt && !membership.endDate)
+            .map((membership) => ({
+              id: String(mealUserId(membership)),
+              name:
+                membership.displayName ||
+                membership.userId?.username ||
+                t("members.memberFallback"),
+            }))
+        : null,
+    [canAdminMeals, initialMemberships, t],
+  );
+
+  const mealsByUserDate = useMemo(() => {
+    const map = new Map();
+    meals.forEach((meal) => {
+      map.set(`${mealUserId(meal)}|${civilDate(meal.date)}`, meal);
+    });
+    return map;
+  }, [meals]);
+
+  // The draft source for the editor: another member's entries or my own.
+  // The modal reads from `mealsByMember` when an admin picks someone, so keep
+  // this map as the "my rows" fallback only.
+  const editorMeals = ownMeals;
 
   const { days } = monthRange(month);
   const dates = useMemo(
@@ -143,21 +175,40 @@ export default function MealsClient({
     }
   };
 
-  const openEditor = async (date) => {
+  const openEditor = async (date, memberId = "") => {
     // The modal only edits the month on screen, so jump there first.
     if (!date.startsWith(month)) await changeMonth(date.slice(0, 7));
+    setEditorMemberId(canAdminMeals ? memberId || "" : "");
     setLastEditorDate(date);
     setEditorDate(date);
   };
 
-  const save = async (date, slots) => {
-    if (isLockedDate(date)) {
+  const save = async (date, slots, memberId) => {
+    // Another member's row is an admin action and is not bound by the entry cutoff.
+    const forSelf = !memberId || memberId === String(profileId);
+    if (forSelf && isLockedDate(date)) {
       showToast({ status: "warning", title: t("meals.lockedToast", { hour: cutoffHour }) });
       return;
     }
     setSaving(true);
     try {
-      await mealsApi.upsert(groupId, { date, slots });
+      const data = await mealsApi.upsert(groupId, { date, slots, ...(forSelf ? {} : { userId: memberId }) });
+      // Reflect the saved row immediately (the upsert answers with it), so the
+      // table never shows a stale number if the background refresh lags.
+      const saved = data?.data || data;
+      if (saved?._id) {
+        setMeals((current) => {
+          const next = current.filter(
+            (meal) =>
+              !(
+                String(mealUserId(meal)) === String(mealUserId(saved)) &&
+                civilDate(meal.date) === civilDate(saved.date)
+              ),
+          );
+          next.push(saved);
+          return next;
+        });
+      }
       await refresh(month);
       setEditorDate(null);
       showToast({ status: "success", title: t("meals.saved") });
@@ -267,6 +318,7 @@ export default function MealsClient({
           isLockedDate={isLockedDate}
           onEdit={openEditor}
           fmtDate={fmtDate}
+          canEdit={false}
         />
       )}
 
@@ -302,8 +354,11 @@ export default function MealsClient({
         isOpen={editorDate !== null}
         onClose={() => setEditorDate(null)}
         initialDate={editorDate ?? lastEditorDate}
+        initialMemberId={editorMemberId}
         month={month}
-        ownMeals={ownMeals}
+        ownMeals={editorMeals}
+        mealsByMember={canAdminMeals ? mealsByUserDate : null}
+        tenants={tenantOptions}
         enabledSlots={enabledSlots}
         isLockedDate={isLockedDate}
         cutoffHour={cutoffHour}

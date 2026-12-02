@@ -8,8 +8,7 @@ const PUBLIC_AUTH_PAGES = ["/login", "/register", "/forgot-password", "/reset-pa
 const SOCKET_ORIGINS = (process.env.SOCKET_ORIGIN || process.env.BACKEND_URL || "http://localhost:5000")
   .split(",")
   .map((origin) => origin.trim())
-  .filter(Boolean)
-  .join(" ");
+  .filter((origin) => /^https?:\/\//.test(origin)); // absolute URLs only — a bare host is not a CSP source
 
 /** Edge middleware: cheap cookie gate + security headers. Never trusts it for authorisation. */
 export function middleware(request) {
@@ -62,8 +61,7 @@ export function middleware(request) {
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: res.cloudinary.com",
-    "connect-src 'self' wss: ws: https://challenges.cloudflare.com",
-    SOCKET_ORIGINS,
+    ["connect-src 'self' wss: ws: https://challenges.cloudflare.com", ...SOCKET_ORIGINS].join(" "),
     "font-src 'self' data:",
     "frame-src 'self' https://challenges.cloudflare.com",
     "frame-ancestors 'none'",

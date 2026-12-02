@@ -19,7 +19,6 @@ import { useAuthStore, useUser } from "@/lib/store/authStore";
 import { groupsApi } from "@/lib/api/groups";
 import { useToast } from "@/components/shared/ToastProvider";
 import { useLang } from "@/lib/i18n/LangProvider";
-import { PRIMARY_TABS, SECONDARY_TABS } from "../../groupNav";
 
 export const GroupContext = createContext(null);
 export const useGroup = () => useContext(GroupContext);
@@ -93,13 +92,15 @@ export default function GroupShell({ initialGroup, initialMemberships = [], grou
 
   const base = `/groups/${groupId}`;
 
-  // Preload every tab once the shell is hydrated so a sidebar tap swaps content instantly.
+  // Only the two links the shell itself renders are warmed up. Prefetching every
+  // group tab here fired one full server render per tab on each mount (the tabs
+  // fetch on the server), so navigation was competing with a burst of prefetches
+  // and felt slower, not faster.
   useEffect(() => {
     if (!base) return undefined;
     const id = window.setTimeout(() => {
-      [...PRIMARY_TABS, ...SECONDARY_TABS].forEach((tab) => router.prefetch(base + tab.path));
-      ["/members", "/more"].forEach((path) => router.prefetch(base + path));
-    }, 150);
+      ["", "/members"].forEach((path) => router.prefetch(base + path));
+    }, 200);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base]);

@@ -1,9 +1,9 @@
 ﻿import Membership from '../models/Membership.js';
+import MessGroup from '../models/MessGroup.js';
 import { assertNoOverlap, activeMemberships, membershipsInMonth } from '../services/membershipService.js';
 import { audit } from '../models/AuditEvent.js';
 import { auditRoleChange, assertOwnerTransfer } from '../middleware/roles.js';
 import { reassignDepartedMemberDuties } from '../services/routineJobs.js';
-import { paginateQuery } from '../utils/pagination.js';
 
 // Membership endpoints — effective-dated intervals, placeholder accounts,
 // role assignment, departure with preserved balances.
@@ -12,25 +12,39 @@ import { paginateQuery } from '../utils/pagination.js';
 export const listMemberships = async (req, res, next) => {
     try {
         const { groupId } = req.params;
-        const q = req.validated?.query || {};
         // no cursor/limit ⇒ return every membership (SSR screens and clients that
-        // render the whole roster keep working); paginate only when asked (S4.2)
-        if (q.all === 'true' || (!q.cursor && !q.limit)) {
-            const rows = await Membership.find({ groupId }).sort({ startDate: -1 }).lean();
-            const active = rows.filter(m => !m.endDate || new Date(m.endDate) > new Date());
-            return res.json({ memberships: rows, active, hasMore: false, nextCursor: null });
+        // render the whole roster keep working).
+        // Legacy embedded members without a userId would populate to null; drop the
+        // dangling rows so the roster is always account-backed.
+        const rows = await Membership.find({ groupId, user: { $ne: null } }).sort({ startDate: -1 })
+            .populate('user', 'username profilePic')
+            .lean();
+        // Most screens read `userId` (populated user) — expose `user` under that name
+        // so the live roster joins with Meal.userId without a second lookup.
+        const memberships = rows.map((row) => ({ ...row, userId: row.user }));
+        const active = memberships.filter(m => !m.endDate || new Date(m.endDate) > new Date());
+        return res.json({ memberships, active, hasMore: false, nextCursor: null });
+    } catch (err) { next(err); }
+};
+
+// Remove a pending join request without admitting the person (admin only).
+/** DELETE /api/groups/:groupId/memberships/requests/:requestId */
+export const rejectJoinRequest = async (req, res, next) => {
+    try {
+        const { groupId, requestId } = req.params;
+        const group = await MessGroup.findById(groupId);
+        if (!group) return res.status(404).json({ msg: 'Group not found' });
+        const before = group.pendingRequests.length;
+        group.pendingRequests = group.pendingRequests.filter(id => String(id) !== String(requestId));
+        if (group.pendingRequests.length === before) {
+            return res.status(404).json({ msg: 'No pending request from this user' });
         }
-        const page = await paginateQuery({
-            model: Membership, filter: { groupId },
-            cursor: q.cursor || null, limit: q.limit || 50,
-            sortField: '_id', sortOrder: 1,
+        await group.save();
+        await audit({
+            groupId, actorId: req.user.id, action: 'invite.request_rejected',
+            targetType: 'user', targetId: String(requestId),
         });
-        res.json({
-            memberships: page.items,
-            active: page.items.filter(m => !m.endDate || new Date(m.endDate) > new Date()),
-            nextCursor: page.nextCursor,
-            hasMore: page.hasMore,
-        });
+        res.json({ msg: 'Request rejected', userId: String(requestId) });
     } catch (err) { next(err); }
 };
 

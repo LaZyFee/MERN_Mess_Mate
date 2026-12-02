@@ -5,6 +5,7 @@ import { requireGroupRoleV2 } from '../middleware/roles.js';
 import { idempotent } from '../middleware/idempotency.js';
 import {
     listMemberships, createMembership, updateMembership, departMembership, listActive, listForMonth,
+    rejectJoinRequest,
 } from '../controllers/membershipController.js';
 import {
     groupIdParam, monthParam, createMembershipSchema, updateMembershipSchema, departSchema, cursorListQuery,
@@ -22,5 +23,8 @@ router.get('/groups/:groupId/memberships/month/:month', validate(monthParam, 'pa
 router.post('/groups/:groupId/memberships', validate(groupIdParam, 'params'), requireGroupRoleV2('manager'), validate(createMembershipSchema), idempotent('membership.create'), createMembership);
 router.patch('/groups/:groupId/memberships/:membershipId', validate(groupIdParam, 'params'), requireGroupRoleV2('manager'), validate(updateMembershipSchema), updateMembership);
 router.post('/groups/:groupId/memberships/:membershipId/depart', validate(groupIdParam, 'params'), requireGroupRoleV2('manager'), validate(departSchema), departMembership);
+
+// Join requests: decline without admitting (approval itself lives on /api/messgroups).
+router.delete('/groups/:groupId/memberships/requests/:requestId', validate(groupIdParam, 'params'), requireGroupRoleV2('manager'), rejectJoinRequest);
 
 export default router;

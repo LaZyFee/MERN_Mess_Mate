@@ -1259,6 +1259,10 @@ registerDictionary("en", "members", {
   "removeTitle": "Remove member",
   "removeMessage": "Remove {name} from the group? Their historical data remains.",
   "member": "Member",
+  "editDay": "Edit {date}",
+  "editDisabled": "Editing is turned off",
+  "locked": "Locked",
+  "monthTotal": "Month total",
 });
 registerDictionary("bn", "members", {
   "memberFallback": "সদস্য",
@@ -1320,6 +1324,14 @@ registerDictionary("en", "more", {
   "archive": "Archive",
   "groupSettings": "Group settings",
   "settingsRestricted": "Settings are only available to managers and owners.",
+  "inviteWhatsApp": "Invite via WhatsApp",
+  "shareMessage": "Join our mess group \"{group}\" on MealMate.\nCode: {code}\n{link}",
+  "requestApproved": "{name} joined the group",
+  "requestDeclined": "Request from {name} declined",
+  "noPendingRequests": "No pending requests right now. Share the invite code and new joiners will appear here for a one-tap approval.",
+  "cancelRequest": "Decline request",
+  "editDay": "Edit {date}",
+  "editDisabled": "Editing is turned off",
 });
 registerDictionary("bn", "more", {
   "inviteGenerated": "নতুন ইনভাইট কোড তৈরি হয়েছে",
@@ -1360,6 +1372,14 @@ registerDictionary("bn", "more", {
   "archive": "সংরক্ষণাগার",
   "groupSettings": "গ্রুপ সেটিংস",
   "settingsRestricted": "সেটিংস শুধু ম্যানেজার ও মালিকের জন্য।",
+  "inviteWhatsApp": "হোয়াটসঅ্যাপে আমন্ত্রণ",
+  "shareMessage": "MealMate-এ আমাদের মেস গ্রুপ \"{group}\"-এ যোগ দিন।\nকোড: {code}\n{link}",
+  "requestApproved": "{name} গ্রুপে যোগ দিয়েছেন",
+  "requestDeclined": "{name}-এর অনুরোধ বাতিল হয়েছে",
+  "noPendingRequests": "এখন কোনো অপেক্ষমাণ অনুরোধ নেই। ইনভাইট কোড শেয়ার করুন, নতুন সদস্য এখানে এক ট্যাপে অনুমোদনের জন্য দেখা যাবে।",
+  "cancelRequest": "অনুরোধ বাতিল",
+  "editDay": "{date} সম্পাদনা",
+  "editDisabled": "সম্পাদনা বন্ধ আছে",
 });
 registerDictionary("en", "forecast", {
   "title": "Bazar forecast",

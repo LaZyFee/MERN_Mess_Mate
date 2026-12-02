@@ -101,16 +101,59 @@ export const approveRequest = async (req, res, next) => {
             return res.status(400).json({ msg: 'No pending request from this user' });
         }
         group.pendingRequests = group.pendingRequests.filter(id => !id.equals(userId));
-        group.members.push({ user: userId, role: 'member' });
+        // Keep the legacy embedded list in sync: the old guards and several
+        // screens still resolve membership from `group.members`.
+        if (!group.members.some(m => String(m.user) === String(userId))) {
+            group.members.push({ user: userId, role: 'member' });
+        }
         await group.save();
-        await User.findByIdAndUpdate(userId, { $push: { messGroups: group._id } });
+        // Re-joining an ex-member resumes their existing interval instead of
+        // stacking a second one (which would hide their own meal history).
+        const existing = await Membership.findOne({ groupId: group._id, user: userId }).sort({ startDate: -1 });
+        if (existing) {
+            existing.endDate = null;
+            existing.leftAt = null;
+            await existing.save();
+        } else {
+            const user = await User.findById(userId).select('username').lean();
+            await Membership.create({
+                groupId: group._id, user: userId,
+                displayName: user?.username || 'Member',
+                role: 'member', startDate: new Date(), createdBy: req.user.id,
+            });
+        }
+        await User.findByIdAndUpdate(userId, { $addToSet: { messGroups: group._id } });
+        await audit({
+            groupId: group._id, actorId: req.user.id, action: 'invite.request_approved',
+            targetType: 'user', targetId: String(userId),
+        });
         res.json({ msg: 'Approved' });
     } catch (err) {
         next(err);
     }
 };
-// Add Member Manually (admin only â€” role guarded in route)
-export const addMember = [
+// Reject (decline) Join Request (admin only) — the person is NOT added
+// export const rejectRequest
+export const rejectRequest = async (req, res, next) => {
+    try {
+        const group = req.group;
+        const userId = req.params.userId;
+        if (!group.pendingRequests.some(id => String(id) === String(userId))) {
+            return res.status(404).json({ msg: 'No pending request from this user' });
+        }
+        group.pendingRequests = group.pendingRequests.filter(id => String(id) !== String(userId));
+        await group.save();
+        await audit({
+            groupId: group._id, actorId: req.user.id, action: 'invite.request_rejected',
+            targetType: 'user', targetId: String(userId),
+        });
+        res.json({ msg: 'Request rejected', userId: String(userId) });
+    } catch (err) {
+        next(err);
+    }
+};
+// brand-new accounts: invite-code / email invites pre-fill the membership name.
+const addMember = [
     validate(addMemberSchema),
     async (req, res, next) => {
         try {
@@ -119,11 +162,26 @@ export const addMember = [
             if (group.members.some(m => m.user.equals(userId))) {
                 return res.status(400).json({ msg: 'User already a member' });
             }
-            const target = await User.findById(userId);
+            const target = await User.findById(userId).select('username').lean();
             if (!target) return res.status(404).json({ msg: 'Target user not found' });
             group.members.push({ user: userId, role });
+            group.pendingRequests = group.pendingRequests.filter(id => String(id) !== String(userId));
             await group.save();
-            await User.findByIdAndUpdate(userId, { $push: { messGroups: group._id } });
+            await User.findByIdAndUpdate(userId, { $addToSet: { messGroups: group._id } });
+            // The roster joins meals by user id — an account without a Membership
+            // row would never appear in the meal tables.
+            const existing = await Membership.findOne({ groupId: group._id, user: userId }).sort({ startDate: -1 });
+            if (existing) {
+                existing.endDate = null;
+                existing.leftAt = null;
+                await existing.save();
+            } else {
+                await Membership.create({
+                    groupId: group._id, user: userId,
+                    displayName: target.username || 'Member',
+                    role: 'member', startDate: new Date(), createdBy: req.user.id,
+                });
+            }
             res.json({ msg: 'Member added successfully' });
         } catch (err) {
             next(err);
@@ -430,6 +488,36 @@ export const inviteByEmail = async (req, res, next) => {
         }
         const group = req.group; // loaded by requireGroupRole
         await group.populate('admin', 'username');
+
+        // Brand-new people cannot act on a group id, so an invite to an address
+        // without an account also pre-joins them: the first signup/verification
+        // with this address is admitted straight away (the invite is the consent).
+        const invitee = await User.findOne({ email: String(email).toLowerCase() }).select('_id username').lean();
+        if (invitee) {
+            if (!group.members.some(m => String(m.user) === String(invitee._id))) {
+                group.members.push({ user: invitee._id, role: 'member' });
+                group.pendingRequests = group.pendingRequests.filter(id => String(id) !== String(invitee._id));
+                await group.save();
+                const existing = await Membership.findOne({ groupId: group._id, user: invitee._id }).sort({ startDate: -1 });
+                if (existing) {
+                    existing.endDate = null;
+                    existing.leftAt = null;
+                    await existing.save();
+                } else {
+                    await Membership.create({
+                        groupId: group._id, user: invitee._id,
+                        displayName: invitee.username || 'Member',
+                        role: 'member', startDate: new Date(), createdBy: req.user.id,
+                    });
+                }
+                await User.findByIdAndUpdate(invitee._id, { $addToSet: { messGroups: group._id } });
+                await audit({
+                    groupId: group._id, actorId: req.user.id, action: 'invite.email_accepted',
+                    targetType: 'user', targetId: String(invitee._id),
+                });
+            }
+        }
+
         const sent = await sendGroupInviteEmail(email, group.name, group.admin.username, group.code);
         if (!sent) return res.status(503).json({ msg: 'Email delivery is unavailable' });
         res.json({ msg: 'Invitation sent' });

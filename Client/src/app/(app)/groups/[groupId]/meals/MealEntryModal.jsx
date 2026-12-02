@@ -3,14 +3,17 @@
 /**
  * Add / edit a day's meals in a modal (bottom-sheet on mobile).
  * One component for both: "Add today's meal" opens it on today, a table row's
- * edit button opens it on that row's date. The modal owns its draft, so a
- * realtime refresh of `meals` can never clobber what you are typing.
+ * edit button opens it on that row's date. When `tenants` is provided the modal
+ * also shows a member picker, so a group admin can record someone else's meals.
+ * The modal owns its draft, so a realtime refresh of `meals` can never clobber
+ * what you are typing.
  * No delete here on purpose — a slot can be put back to "Not set" instead.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuLockKeyhole, LuRotateCcw, LuUtensilsCrossed } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import DatePicker from "@/components/shared/DatePicker";
+import Select from "@/components/shared/Select";
 import Modal from "@/components/modals/Modal";
 import { useT } from "@/lib/i18n/LangProvider";
 import { useMoney } from "@/lib/hooks/useMoney";
@@ -77,19 +80,23 @@ export default function MealEntryModal({
   isOpen,
   onClose,
   initialDate,
+  initialMemberId = "",
   month,
-  ownMeals, // Map<date, meal>
+  ownMeals, // Map<date, meal> — the entry being edited (the selected member's)
+  mealsByMember = null, // Map<`${memberId}|${date}`, meal> — admins only, with `tenants`
   enabledSlots,
   isLockedDate, // (date) => boolean
   cutoffHour,
   saving,
-  onSave, // (date, slots) => Promise
+  onSave, // (date, slots, memberId) => Promise
+  tenants = null, // [{ id, name }] — group admins only; enables the member picker
 }) {
   const t = useT();
   const tx = useTx();
   const { n } = useMoney();
 
   const [date, setDate] = useState(initialDate);
+  const [memberId, setMemberId] = useState(initialMemberId || "");
   const [draft, setDraft] = useState({});
   const [dirty, setDirty] = useState(false);
 
@@ -97,8 +104,16 @@ export default function MealEntryModal({
   const ownMealsRef = useRef(ownMeals);
   ownMealsRef.current = ownMeals;
 
-  const loadDraft = (forDate) => {
-    const meal = ownMealsRef.current.get(forDate);
+  // Admins: `${memberId}|${date}` → meal for every member, so the picker can
+  // switch member without the parent re-rendering between selections.
+  const mealsByMemberRef = useRef(null);
+  mealsByMemberRef.current = mealsByMember;
+
+  const loadDraft = (forDate, forMember = memberId) => {
+    const map = mealsByMemberRef.current;
+    const meal = map && forMember
+      ? map.get(`${forMember}|${forDate}`)
+      : ownMealsRef.current.get(forDate);
     const next = {};
     enabledSlots.forEach((slot) => {
       next[slot] = slotState(meal, slot);
@@ -110,15 +125,31 @@ export default function MealEntryModal({
   useEffect(() => {
     if (!isOpen) return;
     setDate(initialDate);
-    loadDraft(initialDate);
+    setMemberId(initialMemberId || "");
+    loadDraft(initialDate, initialMemberId || "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialDate]);
+  }, [isOpen, initialDate, initialMemberId]);
 
   const pickDate = (value) => {
     if (!value) return;
     setDate(value);
     loadDraft(value);
   };
+
+  // Switching the member reloads the draft from that member's saved entry.
+  const pickMember = (value) => {
+    setMemberId(value);
+    loadDraft(date, value);
+  };
+
+  const memberOptions = useMemo(
+    () =>
+      (tenants ?? []).map((member) => ({
+        value: String(member.id),
+        label: member.name,
+      })),
+    [tenants],
+  );
 
   const locked = isLockedDate(date);
   const { first, last } = useMemo(
@@ -157,7 +188,7 @@ export default function MealEntryModal({
             className="rounded-xl"
             isLoading={saving}
             isDisabled={locked || !dirty}
-            onClick={() => onSave(date, draft)}
+            onClick={() => onSave(date, draft, memberId || undefined)}
           >
             {t("meals.saveEntry")}
           </Button>
@@ -165,6 +196,16 @@ export default function MealEntryModal({
       }
     >
       <div className="space-y-3">
+        {memberOptions.length > 0 && (
+          <Select
+            size="lg"
+            label={t("stmt.member")}
+            value={memberId}
+            options={memberOptions}
+            onChange={(event) => pickMember(event.target.value)}
+          />
+        )}
+
         <DatePicker
           size="lg"
           label={t("exp.date")}

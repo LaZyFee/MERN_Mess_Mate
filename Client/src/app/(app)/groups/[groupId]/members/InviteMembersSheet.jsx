@@ -20,13 +20,12 @@ import {
   LuMail,
   LuKeyRound,
   LuCheck,
+  LuX,
   LuShieldAlert,
-  LuCircleCheck,
   LuLink,
 } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import Input from "@/components/shared/Input";
-import Select from "@/components/shared/Select";
 import Skeleton from "@/components/shared/Skeleton";
 import Modal from "@/components/modals/Modal";
 import ConfirmationModal from "@/components/modals/ConfirmationModal";
@@ -35,12 +34,7 @@ import { groupsApi } from "@/lib/api/groups";
 import { useT } from "@/lib/i18n/LangProvider";
 import { useMoney } from "@/lib/hooks/useMoney";
 
-const ROLE_OPTIONS = [
-  { value: "member", labelKey: "grp.role.member" },
-  { value: "treasurer", labelKey: "grp.role.treasurer" },
-  { value: "auditor", labelKey: "grp.role.auditor" },
-  { value: "manager", labelKey: "grp.role.manager" },
-];
+
 
 function dateLabel(value, lang) {
   if (!value) return "";
@@ -69,10 +63,6 @@ export default function InviteMembersSheet({
 
   const [email, setEmail] = useState("");
   const [inviting, setInviting] = useState(false);
-
-  const [userId, setUserId] = useState("");
-  const [role, setRole] = useState("member");
-  const [adding, setAdding] = useState(false);
 
   const [approving, setApproving] = useState(null);
 
@@ -153,28 +143,26 @@ export default function InviteMembersSheet({
     }
   }
 
-  async function addByUserId() {
-    if (!userId.trim()) return;
-    setAdding(true);
+  async function approve(request) {
+    const id = request._id || request.id || request;
+    setApproving(`approve:${id}`);
     try {
-      await groupsApi.addMember(groupId, { userId: userId.trim(), role });
-      showToast({ status: "success", title: t("members.added") });
-      setUserId("");
-      setRole("member");
+      await groupsApi.approveRequest(groupId, id);
+      showToast({ status: "success", title: t("members.approve") });
       onChanged?.();
     } catch (ex) {
       showToast({ status: "error", title: t("shell.error"), description: ex?.data?.msg || ex?.message });
     } finally {
-      setAdding(false);
+      setApproving(null);
     }
   }
 
-  async function approve(request) {
+  async function decline(request) {
     const id = request._id || request.id || request;
-    setApproving(id);
+    setApproving(`reject:${id}`);
     try {
-      await groupsApi.approveRequest(groupId, id);
-      showToast({ status: "success", title: t("members.approve") });
+      await groupsApi.rejectRequest(groupId, id);
+      showToast({ status: "success", title: t("more.requestDeclined", { name: request.username || "" }) });
       onChanged?.();
     } catch (ex) {
       showToast({ status: "error", title: t("shell.error"), description: ex?.data?.msg || ex?.message });
@@ -379,53 +367,44 @@ export default function InviteMembersSheet({
                         {String(name).slice(0, 2)}
                       </span>
                       <p className="min-w-0 flex-1 truncate text-[13px] font-semibold text-(--tp)">{name}</p>
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        className="shrink-0 rounded-lg"
-                        leftIcon={<LuCheck size={12} />}
-                        isLoading={approving === id}
-                        isDisabled={Boolean(approving)}
-                        onClick={() => approve(request)}
-                      >
-                        {t("members.approve")}
-                      </Button>
+                      <div className="flex shrink-0 gap-1">
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          className="rounded-lg"
+                          leftIcon={<LuCheck size={12} />}
+                          isLoading={approving === `approve:${id}`}
+                          isDisabled={Boolean(approving)}
+                          onClick={() => approve(request)}
+                        >
+                          {t("members.approve")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="rounded-lg"
+                          ariaLabel={t("more.cancelRequest")}
+                          leftIcon={<LuX size={12} />}
+                          isLoading={approving === `reject:${id}`}
+                          isDisabled={Boolean(approving)}
+                          onClick={() => decline(request)}
+                        >
+                          {t("shell.cancel")}
+                        </Button>
+                      </div>
                     </div>
                   );
                 })
               )}
 
-              {/* Add by user id — the escape hatch when the person cannot join themselves */}
-              <div className="mt-2 space-y-2 rounded-2xl border border-(--bd) bg-(--bgm) p-2.5">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-(--tm)">{t("shell.addMember")}</p>
-                <Input
-                  size="md"
-                  label="User ID"
-                  value={userId}
-                  onChange={(event) => setUserId(event.target.value)}
-                  placeholder="24-character user id"
-                />
-                <Select
-                  size="md"
-                  label={t("members.role")}
-                  options={ROLE_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
-                  value={role}
-                  onChange={(event) => setRole(event.target.value)}
-                />
-                <Button
-                  size="md"
-                  className="rounded-xl"
-                  isFullWidth
-                  leftIcon={<LuCircleCheck size={14} />}
-                  isLoading={adding}
-                  isDisabled={adding || !userId.trim()}
-                  onClick={addByUserId}
-                >
-                  {t("shell.addMember")}
-                </Button>
-              </div>
+              {pendingRequests.length === 0 && (
+                <p className="rounded-2xl bg-(--bgm) px-3 py-2 text-[11px] leading-relaxed text-(--tm)">
+                  {t("more.noPendingRequests")}
+                </p>
+              )}
 
-              {/* Placeholder membership: a room/boarder without an account yet */}
+              {/* People join through the invite code / WhatsApp link — no manual
+                  id entry. A placeholder (no account yet) is still available. */}
               {onAddPlaceholder && (
                 <Button
                   size="md"

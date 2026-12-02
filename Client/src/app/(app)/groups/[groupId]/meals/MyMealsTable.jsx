@@ -7,6 +7,9 @@
  * Today's row is highlighted and scrolled into view. Rows that are still
  * editable show a pencil; rows past the cutoff show a lock. Tapping an
  * editable row opens the same modal as "Add today's meal". Footer = month totals.
+ *
+ * `canEdit` (default false) turns the whole edit affordance off: rows are then
+ * display-only and the pencil column is replaced by a muted, inert button.
  */
 import { useEffect, useMemo, useRef } from "react";
 import { LuLockKeyhole, LuPencil, LuTable2, LuX } from "react-icons/lu";
@@ -49,6 +52,7 @@ export default function MyMealsTable({
   isLockedDate,
   onEdit,
   fmtDate,
+  canEdit = false,
 }) {
   const t = useT();
   const tx = useTx();
@@ -145,6 +149,7 @@ export default function MyMealsTable({
               const isToday = date === today;
               const isPast = date < today;
               const locked = isLockedDate(date);
+              const editable = canEdit && !locked;
               const tint = isToday
                 ? "bg-(--pale)"
                 : isWeekend(date)
@@ -155,8 +160,8 @@ export default function MyMealsTable({
                 <tr
                   key={date}
                   {...(isToday ? { "data-today": "" } : {})}
-                  onClick={locked ? undefined : () => onEdit(date)}
-                  className={locked ? "" : "cursor-pointer hover:brightness-[0.98]"}
+                  onClick={editable ? () => onEdit(date) : undefined}
+                  className={editable ? "cursor-pointer hover:brightness-[0.98]" : ""}
                 >
                   <th
                     scope="row"
@@ -208,7 +213,16 @@ export default function MyMealsTable({
                   </td>
 
                   <td className={`border-b border-(--bd) px-0.5 ${tint}`}>
-                    {locked ? (
+                    {!canEdit ? (
+                      <span
+                        className="inline-grid size-9 place-items-center text-(--tm) opacity-40"
+                        title={tx("meals.editDisabled", "Editing is turned off")}
+                        aria-disabled="true"
+                        aria-label={tx("meals.editDisabled", "Editing is turned off")}
+                      >
+                        <LuPencil size={14} aria-hidden="true" />
+                      </span>
+                    ) : locked ? (
                       <span
                         className="inline-grid size-9 place-items-center text-(--tm)"
                         title={tx("meals.locked", "Locked")}

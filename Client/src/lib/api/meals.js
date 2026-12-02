@@ -3,6 +3,7 @@
 import apiClient from "@/lib/api/browserApi";
 
 export const mealsApi = {
+  // `userId` (optional) lets a group admin record another member's entry.
   upsert: (groupId, body) => apiClient.post(`/meals/${groupId}`, body),
   getMonth: (groupId, month) =>
     apiClient.get(`/meals/${groupId}?month=${encodeURIComponent(month)}`),

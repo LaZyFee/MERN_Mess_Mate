@@ -12,14 +12,27 @@
  * Bazar = what that member spent on bazar that day, in taka.
  * The day column is pinned, both header rows and the TOTAL row stay in view
  * while scrolling, today is highlighted and scrolled into view.
+ *
+ * The rows are LIVE: a `meal-updated` realtime event (fired whenever any member
+ * saves an entry — including from their own "My meals" table) refetches the
+ * month, so the sheet never shows a stale number.
+ *
+ * When `canEdit` is true (the mess owner) every day gets an edit button that
+ * opens the same meal modal as "My meals", with a member picker — so the owner
+ * can record anyone's meals from here.
  */
-import { useEffect, useMemo, useRef } from "react";
-import { LuClipboardList, LuX } from "react-icons/lu";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LuClipboardList, LuPencil, LuX } from "react-icons/lu";
 import Avatar from "@/components/shared/Avatar";
+import Button from "@/components/shared/Button";
+import { useToast } from "@/components/shared/ToastProvider";
+import { onRealtime } from "@/components/realtime/RealtimeProvider";
+import { mealsApi } from "@/lib/api/meals";
 import { SectionCard } from "./GroupUI";
 import { dhakaToday, monthRange } from "@/lib/utils/format";
 import { useT } from "@/lib/i18n/LangProvider";
 import { useMoney } from "@/lib/hooks/useMoney";
+import MealEntryModal from "./meals/MealEntryModal";
 import {
   civilDate,
   formatPortions,
@@ -51,20 +64,49 @@ function readBazar(expense) {
 }
 
 export default function MessDailyTable({
+  groupId,
   month,
-  meals,
+  meals: initialMeals = [],
   bazar,
   memberships,
   enabledSlots,
   profileId,
+  canEdit = false,
   isLoading = false,
 }) {
   const t = useT();
   const tx = useTx();
   const { n, lang } = useMoney();
+  const { showToast } = useToast();
   const boxRef = useRef(null);
   const today = dhakaToday();
   const { days } = monthRange(month);
+
+  const [meals, setMeals] = useState(() => Array.from(initialMeals ?? []));
+  const [editorDate, setEditorDate] = useState(null);
+  const [editorMemberId, setEditorMemberId] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setMeals(Array.from(initialMeals ?? []));
+  }, [initialMeals]);
+
+  const refresh = useCallback(async () => {
+    if (!groupId) return;
+    try {
+      const data = await mealsApi.getMonth(groupId, month);
+      setMeals(Array.from(data ?? []));
+    } catch {
+      /* keep the last good sheet; the manual refresh button reports errors */
+    }
+  }, [groupId, month]);
+
+  // Live updates — someone (including me, in "My meals") saved an entry.
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  useEffect(() => onRealtime((event) => {
+    if (event === "meal-updated" || event === "absence-updated") refreshRef.current();
+  }), []);
 
   const dateList = useMemo(
     () => Array.from({ length: days }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`),
@@ -192,6 +234,51 @@ export default function MessDailyTable({
   const mealLabel = tx("overview.colMeal", "Meal");
   const bazarLabel = tx("overview.colBazar", "Bazar");
 
+  // ── Owner editing ───────────────────────────────────────────────────────
+  const tenantOptions = useMemo(
+    () => realColumns.map((col) => ({ id: col.id, name: col.name })),
+    [realColumns],
+  );
+
+  const openEditor = (date, memberId) => {
+    if (!canEdit) return;
+    setEditorMemberId(memberId || String(profileId || ""));
+    setEditorDate(date);
+  };
+
+  const save = async (date, slots, memberId) => {
+    if (!memberId) return;
+    setSaving(true);
+    try {
+      const data = await mealsApi.upsert(groupId, { date, slots, userId: memberId });
+      const saved = data?.data || data;
+      if (saved?._id) {
+        setMeals((current) => {
+          const next = current.filter(
+            (meal) =>
+              !(
+                String(mealUserId(meal)) === String(mealUserId(saved)) &&
+                civilDate(meal.date) === civilDate(saved.date)
+              ),
+          );
+          next.push(saved);
+          return next;
+        });
+      }
+      setEditorDate(null);
+      showToast({ status: "success", title: t("meals.saved") });
+      refresh();
+    } catch (error) {
+      showToast({
+        status: "error",
+        title: t("meals.couldNotSave"),
+        description: error?.data?.msg || error?.message,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   // header cell base — sits above the scrolling rows
   const head = "sticky z-20 border-b border-(--bd) bg-(--bgs)";
   const edge = "border-l border-(--bd)"; // left rule between member groups
@@ -231,7 +318,7 @@ export default function MessDailyTable({
                   className={`${head} ${edge} top-0 px-2 py-2 ${col.isOwn ? "shadow-[inset_0_-2px_0_var(--p)]" : ""}`}
                 >
                   <div className="flex items-center justify-center gap-1.5">
-                    <Avatar name={col.name} size="xs" src={col.user?.avatar} />
+                    <Avatar name={col.name} size="xs" src={col.user?.profilePic || col.user?.avatar} />
                     <span
                       className={`max-w-[84px] truncate text-[12.5px] ${col.isOwn ? "font-extrabold text-(--p)" : "font-bold text-(--tp)"}`}
                     >
@@ -247,6 +334,15 @@ export default function MessDailyTable({
               >
                 {tx("meals.total", "Total")}
               </th>
+              {canEdit && (
+                <th
+                  rowSpan={2}
+                  scope="col"
+                  className={`${head} ${edge} top-0 px-1 text-[11px] font-bold text-(--tm)`}
+                >
+                  <span className="sr-only">{t("shell.edit")}</span>
+                </th>
+              )}
             </tr>
             {/* Row 2 — Meal | Bazar */}
             <tr>
@@ -293,6 +389,9 @@ export default function MessDailyTable({
                         key={col.key}
                         tint={tint}
                         edge={edge}
+                        onEdit={
+                          canEdit && col.user ? () => openEditor(date, col.id) : undefined
+                        }
                         meal={
                           cell.meal > 0 ? (
                             formatPortions(cell.meal, n)
@@ -318,6 +417,20 @@ export default function MessDailyTable({
                     bazarActive={dayTotals[i].bazar > 0}
                     strong
                   />
+
+                  {canEdit && (
+                    <td className={`border-b border-(--bd) px-0.5 ${tint}`}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        isRound
+                        ariaLabel={tx("meals.editDay", "Edit {date}", { date })}
+                        onClick={() => openEditor(date, String(profileId || ""))}
+                      >
+                        <LuPencil size={13} />
+                      </Button>
+                    </td>
+                  )}
                 </tr>
               );
             })}
@@ -346,10 +459,31 @@ export default function MessDailyTable({
                 meal={grand.meal ? `${formatPortions(grand.meal, n)}` : "–"}
                 bazar={taka(grand.bazar)}
               />
+              {canEdit && (
+                <td className="sticky bottom-0 z-20 border-l border-t-2 border-(--bd2) bg-(--bgm)" />
+              )}
             </tr>
           </tfoot>
         </table>
       </div>
+
+      {canEdit && (
+        <MealEntryModal
+          isOpen={editorDate !== null}
+          onClose={() => setEditorDate(null)}
+          initialDate={editorDate ?? today}
+          initialMemberId={editorMemberId}
+          month={month}
+          ownMeals={mealIndex}
+          mealsByMember={mealIndex}
+          tenants={tenantOptions}
+          enabledSlots={enabledSlots}
+          isLockedDate={() => false}
+          cutoffHour={23}
+          saving={saving}
+          onSave={save}
+        />
+      )}
     </SectionCard>
   );
 }
@@ -368,12 +502,13 @@ function FragmentHead({ mealLabel, bazarLabel, tinted, head, edge }) {
   );
 }
 
-function DayCells({ tint, edge, meal, mealActive, bazar, bazarActive, strong = false }) {
+function DayCells({ tint, edge, meal, mealActive, bazar, bazarActive, strong = false, onEdit }) {
   return (
     <>
       <td
+        onClick={onEdit}
         className={`h-9 border-b border-(--bd) px-1 text-[12.5px] tabular-nums ${edge} ${tint} ${mealActive ? `${strong ? "font-extrabold" : "font-bold"} text-(--p)` : "text-(--tm)"
-          }`}
+          } ${onEdit ? "cursor-pointer hover:brightness-[0.97]" : ""}`}
       >
         {meal}
       </td>

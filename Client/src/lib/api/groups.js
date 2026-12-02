@@ -28,6 +28,9 @@ export const groupsApi = {
   /** Approve a pending join request (admin only). */
   approveRequest: (groupId, userId) =>
     apiClient.post(`/messgroups/approve/${groupId}/${userId}`),
+  /** Decline a pending join request without admitting the person (admin only). */
+  rejectRequest: (groupId, userId) =>
+    apiClient.post(`/messgroups/reject/${groupId}/${userId}`),
   /** Leaderboard-style add by user id (admin only). */
   addMember: (groupId, body) => apiClient.post(`/messgroups/add-member/${groupId}`, body),
   leaveGroup: (groupId, userId) => apiClient.delete(`/messgroups/remove-member/${groupId}/${userId}`),

@@ -1,6 +1,6 @@
 import express from 'express';
 import {
-    createGroup, sendJoinRequest, approveRequest, addMember, getAllGroups,
+    createGroup, sendJoinRequest, approveRequest, rejectRequest, addMember, getAllGroups,
     getGroupById, addEntry, getEntries, calculate, excelExport,
     getJoinCode, regenerateCode, joinByCode, addExtra, removeExtra, getExtras,
     removeMember, inviteByEmail, pdfExport,
@@ -35,6 +35,12 @@ router.post(
     validate(groupAndUserParamSchema, 'params'),
     requireGroupRole('admin'),
     approveRequest
+);
+router.post(
+    '/reject/:groupId/:userId',
+    validate(groupAndUserParamSchema, 'params'),
+    requireGroupRole('admin'),
+    rejectRequest
 );
 router.post(
     '/add-member/:groupId',

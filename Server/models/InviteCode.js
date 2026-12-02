@@ -7,6 +7,11 @@ const inviteCodeSchema = new mongoose.Schema(
         groupId: { type: mongoose.Schema.Types.ObjectId, ref: 'MessGroup', required: true, index: true },
         codeHash: { type: String, required: true, unique: true, index: true }, // sha256(code + pepper)
         prefix: { type: String, trim: true, maxlength: 8, required: true, index: true }, // first 4 chars for lookup
+        // Retained plaintext ONLY for the display/share flow: the owner who can
+        // manage the group must be able to read and share the active code at any
+        // time, otherwise a lost modal forces a regeneration that kills live links.
+        // Every use still matches `codeHash`, so this field is read-only metadata.
+        plaintext: { type: String, default: null, select: false },
         expiresAt: { type: Date, required: true, index: true }, // default 7 days
         maxUses: { type: Number, default: 20, min: 1 },
         usedCount: { type: Number, default: 0, min: 0 },
