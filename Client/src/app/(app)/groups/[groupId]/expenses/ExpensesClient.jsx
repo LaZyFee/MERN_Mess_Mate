@@ -218,7 +218,7 @@ export default function ExpensesClient({
                     ) : (
                         <div className="space-y-2">
                             {expenses.map((expense) => (
-                                <ExpenseCard key={expense._id} groupId={groupId} expense={expense} canTreasurer={canTreasurer} onChanged={reload} />
+                                <ExpenseCard key={expense._id} groupId={groupId} expense={expense} memberships={initialMemberships} canTreasurer={canTreasurer} onChanged={reload} />
                             ))}
                         </div>
                     )}

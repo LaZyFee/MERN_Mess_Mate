@@ -13,6 +13,7 @@
  */
 import { useEffect, useMemo, useRef } from "react";
 import { LuLockKeyhole, LuPencil, LuTable2, LuX } from "react-icons/lu";
+import Badge from "@/components/shared/Badge";
 import Button from "@/components/shared/Button";
 import { SectionCard } from "../GroupUI";
 import { useT } from "@/lib/i18n/LangProvider";
@@ -22,25 +23,25 @@ import { SLOT_ICONS, formatPortions, slotState, summarizeMeal, useTx } from "./m
 function Cell({ state, portions, isPast, n }) {
   if (state === "consumed") {
     return (
-      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-(--pale) px-1.5 text-[12px] font-extrabold tabular-nums text-(--p)">
+      <Badge variant="success" colorScheme="subtle" size="sm" isRounded className="h-6 min-w-6 tabular-nums">
         {formatPortions(portions, n)}
-      </span>
+      </Badge>
     );
   }
   if (state === "confirmed_zero") {
-    return (
-      <span className="inline-grid size-5 place-items-center rounded-full bg-(--danger-bg) text-(--danger)">
-        <LuX size={11} aria-hidden="true" />
-      </span>
-    );
+    return <Badge variant="danger" colorScheme="subtle" size="xs" isRounded icon={LuX} iconSize={11} />;
   }
   return (
-    <span
-      className={`text-xs font-semibold ${isPast ? "text-(--warning)" : "text-(--tm)"}`}
+    <Badge
+      variant="secondary"
+      colorScheme="subtle"
+      size="xs"
+      isRounded
+      className={isPast ? "text-(--warning)" : "text-(--tm)"}
       aria-hidden="true"
     >
       –
-    </span>
+    </Badge>
   );
 }
 

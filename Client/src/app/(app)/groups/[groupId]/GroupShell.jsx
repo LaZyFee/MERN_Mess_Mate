@@ -190,7 +190,7 @@ export default function GroupShell({ initialGroup, initialMemberships = [], grou
         </header>
 
         <div className="min-w-0 pb-[calc(16px+env(safe-area-inset-bottom))] sm:pb-8">
-          <div key={groupId} className="page-enter min-w-0">
+          <div key={groupId} className="page-enter min-w-0 mt-8 lg:mt-6">
             {children}
           </div>
         </div>

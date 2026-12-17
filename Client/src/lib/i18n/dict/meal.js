@@ -37,6 +37,11 @@ registerDictionary("en", "meals", {
     previewStale: "Inputs changed — preview again before applying.",
     invalidRange: "Pick a start date, an end date and at least one slot.",
     jsonArray: "Bulk entries must be a JSON array.",
+    // Bulk entry portion selector / offline fallback
+    portions: "Portions",
+    slotLabel: "Slot",
+    localAdd: "Added locally — backend unreachable, syncs on reconnect.",
+    localPreview: "Backend unreachable — local preview only.",
 });
 
 registerDictionary("bn", "meals", {
@@ -73,4 +78,9 @@ registerDictionary("bn", "meals", {
     previewStale: "ইনপুট বদলেছে — প্রয়োগের আগে আবার প্রিভিউ দেখুন।",
     invalidRange: "শুরুর তারিখ, শেষ তারিখ এবং অন্তত একটি স্লট বেছে নিন।",
     jsonArray: "বাল্ক এন্ট্রি অবশ্যই JSON অ্যারে হতে হবে।",
+    // Bulk entry portion selector / offline fallback
+    portions: "পরিমাণ",
+    slotLabel: "স্লট",
+    localAdd: "স্থানীয়ভাবে সংরক্ষিত — সার্ভারের সাথে সংযোগ নেই, অনলাইনে ফিরে এলে সিঙ্ক হবে।",
+    localPreview: "সার্ভারের সাথে সংযোগ নেই — শুধু স্থানীয় প্রিভিউ দেখানো হচ্ছে।",
 });

@@ -14,6 +14,7 @@
  */
 import { useEffect, useMemo, useRef } from "react";
 import { LuLayoutGrid, LuX } from "react-icons/lu";
+import Badge from "@/components/shared/Badge";
 import Avatar from "@/components/shared/Avatar";
 import { dhakaToday, monthRange } from "@/lib/utils/format";
 import { useMoney } from "@/lib/hooks/useMoney";
@@ -40,24 +41,23 @@ function Mark({ sum, slotCount, isPast, n, label }) {
   }
   if (sum.absent === slotCount) {
     return (
-      <span
-        title={label}
-        className="grid size-5 place-items-center rounded-full bg-(--danger-bg) text-(--danger)"
-      >
-        <LuX size={11} aria-hidden="true" />
-      </span>
+      <Badge variant="danger" colorScheme="subtle" size="xs" isRounded title={label} icon={LuX} iconSize={11} />
     );
   }
   return (
-    <span
+    <Badge
+      variant="success"
+      colorScheme="subtle"
+      size="sm"
+      isRounded
       title={label}
-      className="relative inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-(--pale) px-1.5 text-[11px] font-extrabold tabular-nums text-(--p)"
+      className="relative tabular-nums"
     >
       {formatPortions(sum.total, n)}
       {sum.unknown > 0 && (
         <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-(--warning) ring-2 ring-(--bgs)" />
       )}
-    </span>
+    </Badge>
   );
 }
 

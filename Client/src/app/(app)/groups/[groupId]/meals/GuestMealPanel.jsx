@@ -10,8 +10,6 @@ import { LuUserPlus, LuUsers } from "react-icons/lu";
 import Button from "@/components/shared/Button";
 import Input from "@/components/shared/Input";
 import DatePicker from "@/components/shared/DatePicker";
-import RadioGroup from "@/components/shared/RadioGroup";
-import Select from "@/components/shared/Select";
 import { useToast } from "@/components/shared/ToastProvider";
 import { mealsApi } from "@/lib/api/meals";
 import { dhakaToday } from "@/lib/utils/format";
@@ -44,15 +42,23 @@ export default function GuestMealPanel({ groupId, enabledSlots, month, initialGu
   const [loadingMore, setLoadingMore] = useState(false);
   const [form, setForm] = useState({
     guestName: "",
-    date: dhakaToday(),
-    slot: enabledSlots[0] || "lunch",
+    from: dhakaToday(),
+    to: dhakaToday(),
+    slots: enabledSlots.length ? [enabledSlots[0]] : [],
     portionSubunits: 500,
-    poolMode: "individual",
     eventPoolRef: "",
   });
   const previousMonth = useRef(month);
 
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+
+  const toggleSlot = (slot) =>
+    setForm((current) => {
+      const next = current.slots.includes(slot)
+        ? current.slots.filter((s) => s !== slot)
+        : [...current.slots, slot];
+      return { ...current, slots: next };
+    });
 
   const loadMonth = async (monthValue) => {
     const { from, to } = monthBounds(monthValue);
@@ -91,20 +97,58 @@ export default function GuestMealPanel({ groupId, enabledSlots, month, initialGu
     }
   };
 
+  // Enumerate every date in the inclusive range.
+  const dateRange = useMemo(() => {
+    const days = [];
+    let cursor = new Date(`${form.from}T00:00:00Z`);
+    const end = new Date(`${form.to}T00:00:00Z`);
+    for (; cursor <= end; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
+      days.push(cursor.toISOString().slice(0, 10));
+    }
+    return days;
+  }, [form.from, form.to]);
+
+  // Total number of entries that will be created (days × slots).
+  const entryCount = dateRange.length * form.slots.length;
+
+  const valid = Boolean(
+    form.guestName.trim() &&
+      form.from &&
+      form.to &&
+      form.from <= form.to &&
+      form.slots.length > 0,
+  );
+
   const submit = async () => {
+    if (!valid) {
+      showToast({
+        status: "warning",
+        title: tx("meals.invalidRange", "Pick a guest name, a valid date range and at least one slot."),
+      });
+      return;
+    }
     setSaving(true);
     try {
-      await mealsApi.createGuest(groupId, {
-        date: form.date,
-        guestName: form.guestName.trim(),
-        slot: form.slot,
-        portionSubunits: Number(form.portionSubunits),
-        poolMode: form.poolMode,
-        eventPoolRef: form.eventPoolRef.trim(),
+      // Create one guest entry per date × slot.
+      for (const date of dateRange) {
+        for (const slot of form.slots) {
+          await mealsApi.createGuest(groupId, {
+            date,
+            guestName: form.guestName.trim(),
+            slot,
+            portionSubunits: Number(form.portionSubunits),
+            poolMode: "universal",
+            eventPoolRef: form.eventPoolRef.trim(),
+          });
+        }
+      }
+      await loadMonth(month);
+      setForm((current) => ({ ...current, guestName: "", eventPoolRef: "", slots: enabledSlots.length ? [enabledSlots[0]] : [] }));
+      showToast({
+        status: "success",
+        title: tx("meals.guestAdded", "Guest meal added"),
+        description: entryCount > 1 ? `${entryCount} entries` : undefined,
       });
-      await loadMonth(month); // list always reflects the month being viewed
-      setForm((current) => ({ ...current, guestName: "", eventPoolRef: "" }));
-      showToast({ status: "success", title: tx("meals.guestAdded", "Guest meal added") });
     } catch (error) {
       showToast({
         status: "error",
@@ -126,6 +170,18 @@ export default function GuestMealPanel({ groupId, enabledSlots, month, initialGu
     });
     return [...map.entries()].sort(([a], [b]) => (a < b ? 1 : -1));
   }, [guests]);
+
+  // Slot-wise rollup: guest count + portions per slot (feeds the shared pool / group rate).
+  const bySlot = useMemo(() => {
+    const map = new Map(enabledSlots.map((slot) => [slot, { guests: 0, portions: 0 }]));
+    guests.forEach((guest) => {
+      const entry = map.get(guest.slot) || { guests: 0, portions: 0 };
+      entry.guests += 1;
+      entry.portions += Number(guest.portionSubunits || 0);
+      map.set(guest.slot, entry);
+    });
+    return enabledSlots.map((slot) => ({ slot, ...map.get(slot) }));
+  }, [guests, enabledSlots]);
 
   const totalPortions = guests.reduce((sum, g) => sum + Number(g.portionSubunits || 0), 0);
   const locale = lang === "bn" ? "bn-BD" : "en-GB";
@@ -152,22 +208,46 @@ export default function GuestMealPanel({ groupId, enabledSlots, month, initialGu
             onChange={(event) => update("guestName", event.target.value)}
             placeholder={t("shell.optional")}
           />
-          <DatePicker
-            size="lg"
-            label={t("exp.date")}
-            value={form.date}
-            onChange={(event) => update("date", event.target.value)}
-          />
-          <Select
-            size="lg"
-            label={t("meals.mealMonth")}
-            value={form.slot}
-            options={enabledSlots.map((slot) => ({
-              value: slot,
-              label: t(`meals.slot.${slot}`),
-            }))}
-            onChange={(event) => update("slot", event.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-2">
+            <DatePicker
+              size="lg"
+              label={t("stmt.prev")}
+              value={form.from}
+              onChange={(event) => update("from", event.target.value)}
+            />
+            <DatePicker
+              size="lg"
+              label={t("stmt.next")}
+              value={form.to}
+              onChange={(event) => update("to", event.target.value)}
+            />
+          </div>
+          <div>
+            <p className="mb-1.5 text-[13px] font-semibold text-(--ts)">
+              {t("meals.selectedSlots")}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {enabledSlots.map((slot) => {
+                const Icon = SLOT_ICONS[slot];
+                const active = form.slots.includes(slot);
+                return (
+                  <button
+                    key={slot}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => toggleSlot(slot)}
+                    className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--p) ${active
+                      ? "border-(--p) bg-(--pale) text-(--p)"
+                      : "border-(--bd) text-(--ts) hover:border-(--bd2)"
+                      }`}
+                  >
+                    {Icon && <Icon size={15} aria-hidden="true" />}
+                    {t(`meals.slot.${slot}`)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <Input
             size="lg"
             label={tx("meals.eventPool", "Event pool")}
@@ -188,24 +268,20 @@ export default function GuestMealPanel({ groupId, enabledSlots, month, initialGu
               onPick={(value) => update("portionSubunits", value)}
             />
           </div>
-          <RadioGroup
-            name="guest-pool"
-            label={t("money.kind")}
-            value={form.poolMode}
-            size="md"
-            orientation="vertical"
-            options={[
-              {
-                value: "individual",
-                label: tx("meals.poolIndividual", "Individual — host pays"),
-              },
-              {
-                value: "universal",
-                label: tx("meals.poolUniversal", "Universal — shared pool"),
-              },
-            ]}
-            onChange={(event) => update("poolMode", event.target.value)}
-          />
+          <p className="text-[11px] font-semibold text-(--tm)">
+            {tx("meals.previewCount", "{count} entries", { count: entryCount })}
+          </p>
+          <div className="border border-(--bd) rounded-xl bg-(--bgm)/50 p-3">
+            <p className="mb-1 text-[12.5px] font-semibold text-(--tp)">
+              {tx("meals.poolUniversal", "Universal — shared pool")}
+            </p>
+            <p className="text-[12px] text-(--tm)">
+              {tx(
+                "meals.poolUniversalNote",
+                "Every guest meal goes to the shared pool and counts toward the group meal rate.",
+              )}
+            </p>
+          </div>
         </div>
 
         <Button
@@ -214,6 +290,7 @@ export default function GuestMealPanel({ groupId, enabledSlots, month, initialGu
           isFullWidth
           className="mt-4 rounded-xl"
           isLoading={saving}
+          isDisabled={!valid || saving}
           leftIcon={<LuUserPlus size={16} />}
           onClick={submit}
         >
@@ -234,12 +311,29 @@ export default function GuestMealPanel({ groupId, enabledSlots, month, initialGu
           />
         ) : (
           <div className="space-y-4">
+            <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+              {bySlot.map(({ slot, guests: count, portions }) => (
+                <div
+                  key={slot}
+                  className="shrink-0 rounded-xl border border-(--bd) bg-(--bgs) px-3 py-1.5 text-[12px] font-semibold text-(--tp)"
+                >
+                  <span className="mr-1 text-(--tm)">
+                    {t(`meals.slot.${slot}`)}
+                  </span>
+                  <span className="tabular-nums">{n(count)}</span>
+                  <span className="mx-0.5 text-(--tm)">·</span>
+                  <span className="tabular-nums text-(--p)">
+                    {formatPortions(portions, n)}×
+                  </span>
+                </div>
+              ))}
+            </div>
             {groups.map(([date, items]) => (
               <div key={date}>
                 <div className="mb-1.5 flex items-center justify-between px-0.5">
                   <h4 className="text-[13px] font-bold text-(--tp)">{fmtDay(date)}</h4>
                   <span className="text-xs font-semibold tabular-nums text-(--tm)">
-                    {formatPortions(
+                    {n(items.length)} · {formatPortions(
                       items.reduce((sum, g) => sum + Number(g.portionSubunits || 0), 0),
                       n,
                     )}
@@ -263,11 +357,6 @@ export default function GuestMealPanel({ groupId, enabledSlots, month, initialGu
                           </p>
                           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-(--tm)">
                             <span>{t(`meals.slot.${guest.slot}`)}</span>
-                            <span className="rounded-full bg-(--bgm) px-1.5 py-px font-semibold text-(--ts)">
-                              {guest.poolMode === "universal"
-                                ? tx("meals.poolShared", "Shared pool")
-                                : tx("meals.poolHost", "Host pays")}
-                            </span>
                           </p>
                         </div>
                         <span className="shrink-0 rounded-full bg-(--pale) px-2.5 py-1 text-[13px] font-extrabold tabular-nums text-(--p)">

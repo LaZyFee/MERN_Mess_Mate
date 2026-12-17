@@ -63,8 +63,14 @@ export default async function GroupOverviewPage({ params }) {
 
   let dash;
   let profile = null;
+  let meals = [];
+  let bazar = [];
   try {
     [dash, profile] = await Promise.all([getGroupDashboard(groupId), getProfile()]);
+    [meals, bazar] = await Promise.all([
+      getMonthMeals(groupId, month).catch(() => []),
+      getMonthBazar(groupId, month).catch(() => []),
+    ]);
   } catch (error) {
     if (error?.status === 401) redirect(`/login?next=${encodeURIComponent(`/groups/${groupId}`)}`);
     if (error?.status === 404 || error?.status === 403) notFound();
@@ -75,9 +81,16 @@ export default async function GroupOverviewPage({ params }) {
   const profileId = profile?._id || profile?.id;
 
   return (
-    <div className="min-w-0 space-y-4">
+    <div className="min-w-0 space-y-4 mt-8">
       {/* Top card — ready as soon as the dashboard resolves. */}
-      <GroupOverviewClient initialDash={dash} groupId={groupId} profileId={profileId} headOnly />
+      <GroupOverviewClient
+        initialDash={dash}
+        groupId={groupId}
+        profileId={profileId}
+        initialMeals={Array.from(meals ?? [])}
+        initialBazar={bazar}
+        headOnly
+      />
 
       {dash?.month && (
         <Suspense fallback={<OverviewExtrasSkeleton />}>

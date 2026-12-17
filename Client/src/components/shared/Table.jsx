@@ -23,9 +23,9 @@ import {
 import Button from "@/components/shared/Button";
 import PaginationComponent from "@/components/shared/Pagination";
 import Input from "@/components/shared/Input";
-import Select from "@/components/shared/forms/Select";
-import Checkbox from "@/components/shared/forms/Checkbox";
-import DateTimePicker from "@/components/shared/ui/DateTimePicker";
+import Select from "@/components/shared/Select";
+import Checkbox from "@/components/shared/Checkbox";
+import DatePicker from "@/components/shared/DatePicker";
 import { parseRecordListResponse } from "@/lib/api/safeData";
 
 const REFRESH_EVENT = "dashboard:refresh";
@@ -1283,17 +1283,16 @@ export const DataTable = forwardRef(function DataTable(
         <>
          <div className="flex items-center gap-1.5 text-xs text-(--tm) w-44 min-w-42.5">
           <span>From:</span>
-          <DateTimePicker
-           showTime={false}
+          <DatePicker
            disabled={activeLoading}
            value={
             (isControlled
              ? activeParams.from_date
              : params.from_date) || ""
            }
-           onChange={(val) => handleFilterChange("from_date", val)}
+           onChange={(event) => handleFilterChange("from_date", event.target.value)}
            placeholder="From Date"
-           maxDate={
+           max={
             (isControlled
              ? activeParams.to_date
              : params.to_date) || undefined
@@ -1302,17 +1301,16 @@ export const DataTable = forwardRef(function DataTable(
          </div>
          <div className="flex items-center gap-1.5 text-xs text-(--tm) w-44 min-w-42.5">
           <span>To:</span>
-          <DateTimePicker
-           showTime={false}
+          <DatePicker
            disabled={activeLoading}
            value={
             (isControlled
              ? activeParams.to_date
              : params.to_date) || ""
            }
-           onChange={(val) => handleFilterChange("to_date", val)}
+           onChange={(event) => handleFilterChange("to_date", event.target.value)}
            placeholder="To Date"
-           minDate={
+           min={
             (isControlled
              ? activeParams.from_date
              : params.from_date) || undefined

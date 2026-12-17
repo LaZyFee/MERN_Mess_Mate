@@ -15,6 +15,7 @@
  * slower month data and stream in afterwards. Both share the same file so the
  * layout can never drift between the two passes.
  */
+import { useMemo } from "react";
 import Link from "next/link";
 import {
   LuArrowRight,
@@ -31,12 +32,12 @@ import BoardWidget from "./BoardWidget";
 import BazarForecastCard from "./BazarForecastCard";
 import MessDailyTable from "./MessDailyTable";
 import { useGroup } from "./GroupShell";
-import { SLOT_KEYS } from "./meals/mealsShared";
+import { SLOT_KEYS, summarizeMeal } from "./meals/mealsShared";
 
 const CLOSING_TONE = { owes: "danger", receives: "success", settled: "default" };
 
 /** Month + meal-rate card. Pure view over the dashboard payload. */
-function OverviewHead({ dash: initialDash = {}, groupId }) {
+function OverviewHead({ dash: initialDash = {}, groupId: _groupId, initialMeals = [], initialBazar = [] }) {
   const t = useT();
   const { lang, fmt, n } = useMoney();
   const dash = initialDash || {};
@@ -46,6 +47,26 @@ function OverviewHead({ dash: initialDash = {}, groupId }) {
   const funds = dash.funds || {};
   const settlement = dash.settlement;
   const pendingMoney = money.pendingTransactions?.count ?? 0;
+
+  // Compute realtime totals from live meal/bazar data (more current than settlement)
+  const computedTotalMeals = useMemo(() => {
+    return (initialMeals || []).reduce((sum, meal) => {
+      const summary = summarizeMeal(meal, SLOT_KEYS);
+      return sum + summary.total;
+    }, 0);
+  }, [initialMeals]);
+
+  const computedTotalBazar = useMemo(() => {
+    return (initialBazar || []).reduce((sum, b) => {
+      return sum + Number(b?.amountPoisha ?? b?.amount ?? 0);
+    }, 0);
+  }, [initialBazar]);
+
+  // Prefer computed totals from live data; fall back to settlement/draft figures
+  // (settlement.totalMeals is already in portion subunits ×1000)
+  const totalMealSubunits = computedTotalMeals > 0 ? computedTotalMeals : Number(settlement?.totalMeals ?? 0);
+  const totalBazarPoisha = computedTotalBazar > 0 ? computedTotalBazar : Number(expenses.approved?.totalPoisha ?? 0);
+  const mealRatePoisha = totalMealSubunits > 0 ? Math.round((totalBazarPoisha * 1000) / totalMealSubunits) : (settlement?.mealRatePoisha ?? null);
 
   return (
     <section className="overflow-hidden rounded-3xl border border-(--bd) bg-(--bgs)">
@@ -62,11 +83,33 @@ function OverviewHead({ dash: initialDash = {}, groupId }) {
         <StatusBadge type="period" status={period.state || "open"} />
       </div>
 
+      {/* ── Current month snapshot: total meals + total bazar + meal rate ────────── */}
+      <div className="grid grid-cols-3 gap-3 px-4 py-3 sm:px-6 border-b border-(--bd)">
+        <div className="rounded-xl border border-(--bd) bg-(--bgm) p-3">
+          <p className="text-xs text-(--tm)">{t("stmt.totalMeals")}</p>
+          <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-(--tp)">
+            {n(totalMealSubunits / 1000)}
+          </p>
+        </div>
+        <div className="rounded-xl border border-(--bd) bg-(--bgm) p-3">
+          <p className="text-xs text-(--tm)">{t("overview.approvedExpenses")}</p>
+          <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-(--tp)">
+            {fmt(totalBazarPoisha)}
+          </p>
+        </div>
+        <div className="rounded-xl border border-(--bd) bg-(--bgm) p-3">
+          <p className="text-xs text-(--tm)">{t("overview.mealRate")}</p>
+          <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-(--p)">
+            {mealRatePoisha != null ? fmt(mealRatePoisha) : "—"}
+          </p>
+        </div>
+      </div>
+
       <div className="grid gap-0 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="flex flex-col justify-center bg-(--brand-bg) px-4 py-6 text-(--brand-fg) sm:px-6 md:py-8">
           <p className="text-sm text-(--brand-mute)">{t("overview.mealRate")}</p>
           <p className="mt-1 truncate text-5xl font-black leading-none tracking-tight tabular-nums text-(--brand-on)">
-            {settlement?.mealRatePoisha != null ? fmt(settlement.mealRatePoisha) : "—"}
+            {mealRatePoisha != null ? fmt(mealRatePoisha) : "—"}
           </p>
           <p className="mt-3 max-w-xs text-xs leading-relaxed text-(--brand-mute)">
             {settlement?.isFinalized
@@ -78,12 +121,12 @@ function OverviewHead({ dash: initialDash = {}, groupId }) {
         <div className="px-4 py-3 sm:px-6 md:py-5">
           <LedgerRow
             label={t("stmt.totalMeals")}
-            value={n(settlement?.totalMeals ?? 0)}
+            value={n(totalMealSubunits / 1000)}
           />
           <LedgerRow
             label={t("overview.approvedExpenses")}
             hint={t("overview.approvedCount", { count: n(expenses.approved?.count ?? 0) })}
-            value={fmt(expenses.approved?.totalPoisha)}
+            value={fmt(totalBazarPoisha)}
           />
           <LedgerRow
             label={t("overview.contributions")}
@@ -102,7 +145,6 @@ function OverviewHead({ dash: initialDash = {}, groupId }) {
     </section>
   );
 }
-
 /**
  * Everything below the month card. `headOnly` renders the card alone (first
  * stream), otherwise the extras with the head passed in remain untouched.
@@ -130,7 +172,12 @@ export default function GroupOverviewClient({
   if (headOnly) {
     return (
       <div className="min-w-0 space-y-4">
-        <OverviewHead dash={dash} groupId={groupId} />
+        <OverviewHead
+          dash={dash}
+          groupId={groupId}
+          initialMeals={initialMeals}
+          initialBazar={initialBazar}
+        />
       </div>
     );
   }

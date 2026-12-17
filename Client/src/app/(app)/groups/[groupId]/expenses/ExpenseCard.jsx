@@ -7,7 +7,7 @@
  * The left rail shows state: warning = awaiting approval, danger = rejected,
  * success = approved.
  */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { LuChevronDown, LuPaperclip, LuWallet } from "react-icons/lu";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { formatDay, formatMonth } from "@/lib/utils/format";
@@ -16,6 +16,7 @@ import { useMoney } from "@/lib/hooks/useMoney";
 import { LedgerRow } from "../GroupUI";
 import ExpenseActions from "./ExpenseActions";
 import ReceiptsPanel from "./ReceiptsPanel";
+import { memberName } from "./expenseHelpers";
 
 const RAIL = {
   submitted: "border-l-(--warning)",
@@ -30,13 +31,22 @@ function shortId(value) {
   return text.length > 8 ? `${text.slice(0, 4)}…${text.slice(-4)}` : text;
 }
 
-export default function ExpenseCard({ groupId, expense, canTreasurer, onChanged }) {
+export default function ExpenseCard({ groupId, expense, memberships = [], canTreasurer, onChanged }) {
   const t = useT();
   const { lang, fmt, n } = useMoney();
   const [open, setOpen] = useState(false);
   const lines = Array.isArray(expense.lines) ? expense.lines : [];
   const receipts = (expense.attachments || expense.receipts || []).length;
   const title = expense.description || expense.supplierName || lines[0]?.description || t("exp.fallbackTitle");
+
+  // Build a membership lookup by _id so payer IDs resolve to display names
+  const membershipById = useMemo(() => new Map(memberships.map((m) => [String(m._id), m])), [memberships]);
+
+  const payerName = (memberId) => {
+    const m = membershipById.get(String(memberId));
+    return m ? memberName(m) : `Member ${shortId(memberId)}`;
+  };
+
   const meta = [
     expense.date ? formatDay(String(expense.date).slice(0, 10), lang) : "",
     expense.costPeriod ? formatMonth(expense.costPeriod, lang) : "",
@@ -121,7 +131,7 @@ export default function ExpenseCard({ groupId, expense, canTreasurer, onChanged 
               <LuWallet size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span className="min-w-0">
                 {t("exp.payers")}:{" "}
-                {expense.payers.map((payer) => `${shortId(payer.memberId)} — ${fmt(payer.amount)}`).join(", ")}
+                {expense.payers.map((payer) => `${payerName(payer.memberId)} — ${fmt(payer.amount)}`).join(", ")}
               </span>
             </div>
           )}

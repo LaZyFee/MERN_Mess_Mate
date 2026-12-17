@@ -7,6 +7,7 @@ import Journal from '../models/Journal.js';
 import { ensureOpen, bumpRevision } from '../services/periodService.js';
 import { audit } from '../models/AuditEvent.js';
 import { withTransaction } from '../utils/transaction.js';
+import { notify } from '../services/inboxService.js';
 import { checkDuplicateExpense } from '../services/duplicateDetection.js';
 import { paginateQuery } from '../utils/pagination.js';
 import {
@@ -155,6 +156,34 @@ export const submitExpense = async (req, res, next) => {
 
         await audit({ groupId: expense.groupId, actorId: req.user.id, action: 'expense.submitted', targetType: 'expense', targetId: expense._id });
 
+        // Notify group reviewers (owner / manager / treasurer) that an expense awaits approval
+        try {
+            const reviewers = await Membership.find({
+                groupId: expense.groupId,
+                role: { $in: ['owner', 'manager', 'treasurer'] },
+                startDate: { $lte: new Date() },
+                $or: [{ endDate: null }, { endDate: { $gt: new Date() } }],
+            }).lean();
+            const reviewerIds = reviewers
+                .filter(m => m.user)
+                .map(m => String(m.user));
+            if (reviewerIds.length) {
+                await notify({
+                    userIds: reviewerIds,
+                    scope: 'user',
+                    groupId: expense.groupId,
+                    type: 'expense.submitted',
+                    title: 'Expense submitted for approval',
+                    body: `${expense.supplierName || 'Expense'} — ৳${(expense.amount / 100).toFixed(2)}`,
+                    link: { kind: 'expense', id: expense._id },
+                    dedupeKey: `expense:${expense._id}`,
+                });
+            }
+        } catch (notifyErr) {
+            // Notification failures must not block the submit response
+            console.error('[submitExpense] notify failed:', notifyErr.message);
+        }
+
         const duplicateCheck = await checkDuplicateExpense({
             groupId: expense.groupId,
             supplierName: expense.supplierName,
@@ -183,15 +212,24 @@ export const approveExpense = async (req, res, next) => {
 
             await ensureOpen({ groupId, month: expense.costPeriod, session });
 
-            // Self-approval: an approver whose own membership is inside the
-            // beneficiary pool. (Not merely "is a group member" — every approver
-            // is one.) Allowed only with an explicit reason; disclosed in the audit
-            // trail and in the response.
+            // Self-expense: the approver created the expense or is listed as a payer.
+            // Self-approval (approving your own expense) requires a reason — unless
+            // you are the group owner/admin, who can self-approve without one.
             const memberships = await Membership.find({ groupId }).session(session).lean();
             const active = memberships.filter(m => !m.endDate || new Date(m.endDate) > new Date());
             const own = active.find(m => m.user && String(m.user) === req.user.id);
-            const selfApproval = Boolean(own);
-            if (selfApproval && !String(req.body?.reason || '').trim()) {
+
+            const isSelfExpense =
+                String(expense.createdBy) === req.user.id ||
+                String(expense.userId) === req.user.id ||
+                expense.payers?.some(p => String(p.memberId) === req.user.id);
+
+            const isOwnerOrAdmin =
+                own?.role === 'owner' ||
+                own?.role === 'manager' ||
+                (req.group && (req.group.admin?.equals?.(req.user.id) || String(req.group.admin) === req.user.id));
+
+            if (isSelfExpense && !isOwnerOrAdmin && !String(req.body?.reason || '').trim()) {
                 throw Object.assign(
                     new Error('Self-approval requires a reason (field: reason)'),
                     { status: 422 }
@@ -259,8 +297,24 @@ export const approveExpense = async (req, res, next) => {
             await bumpRevision({ groupId, month: expense.costPeriod, session });
             await audit({ groupId, actorId: req.user.id, action: 'expense.approved', targetType: 'expense', targetId: expense._id, reason: req.body?.reason || '' });
 
-            return { expense, journalId: journal._id, selfApproved: selfApproval };
+            return { expense, journalId: journal._id, selfApproved: isSelfExpense };
         });
+
+        // Notify the expense submitter that their expense was approved
+        try {
+            await notify({
+                userIds: [String(expense.createdBy || expense.userId)],
+                scope: 'user',
+                groupId,
+                type: 'expense.approved',
+                title: 'Expense approved',
+                body: `${expense.supplierName || 'Expense'} — ৳${(expense.amount / 100).toFixed(2)} was approved`,
+                link: { kind: 'expense', id: expense._id },
+                dedupeKey: `expense:${expense._id}:approved`,
+            });
+        } catch (notifyErr) {
+            console.error('[approveExpense] notify failed:', notifyErr.message);
+        }
 
         res.json({ msg: 'Expense approved and posted', ...result });
     } catch (err) {
@@ -283,6 +337,23 @@ export const rejectExpense = async (req, res, next) => {
         await expense.save();
 
         await audit({ groupId: expense.groupId, actorId: req.user.id, action: 'expense.rejected', targetType: 'expense', targetId: expense._id, reason: expense.rejectionReason });
+
+        // Notify the expense submitter that their expense was rejected
+        try {
+            await notify({
+                userIds: [String(expense.createdBy || expense.userId)],
+                scope: 'user',
+                groupId: expense.groupId,
+                type: 'expense.rejected',
+                title: 'Expense rejected',
+                body: `${expense.supplierName || 'Expense'} — ৳${(expense.amount / 100).toFixed(2)} was rejected${expense.rejectionReason ? `: ${expense.rejectionReason}` : ''}`,
+                link: { kind: 'expense', id: expense._id },
+                dedupeKey: `expense:${expense._id}:rejected`,
+            });
+        } catch (notifyErr) {
+            console.error('[rejectExpense] notify failed:', notifyErr.message);
+        }
+
         res.json({ msg: 'Expense rejected', expense });
     } catch (err) { next(err); }
 };

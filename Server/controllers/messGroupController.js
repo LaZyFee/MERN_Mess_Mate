@@ -153,7 +153,7 @@ export const rejectRequest = async (req, res, next) => {
     }
 };
 // brand-new accounts: invite-code / email invites pre-fill the membership name.
-const addMember = [
+export const addMember = [
     validate(addMemberSchema),
     async (req, res, next) => {
         try {

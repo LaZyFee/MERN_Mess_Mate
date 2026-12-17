@@ -37,7 +37,7 @@ if (process.env.NODE_ENV === 'production' && !process.env.MONGO_REPLICA_SET) {
 const connectionOptions = () => ({
     retryWrites: true,
     w: 'majority',
-    readPreference: 'primaryPreferred',
+    readPreference: 'primary',
     serverSelectionTimeoutMS: 10000,
     // Keep the pool warm-friendly for serverless: a single frozen container
     // should not hold dozens of sockets open to Atlas.

@@ -190,12 +190,12 @@ export const Tab = ({
   line: {
    base: "border-b-2 border-transparent",
    active: "border-(--p) text-(--p)",
-   inactive: "text-(--tm) hover:text-(--ts) hover:border-(--bd2)",
+   inactive: "text-(--tm) hover:text-(--ts) hover:border-(--bd2) hover:bg-(--bgm)",
   },
   enclosed: {
    base: "border-b border-transparent",
    active: "border border-(--bd2) border-b-(--bgs) rounded-t-md bg-(--bgs)",
-   inactive: "text-(--tm) hover:text-(--ts)",
+   inactive: "text-(--tm) hover:text-(--ts) hover:bg-(--bgm)",
   },
   "soft-rounded": {
    base: "rounded-full",
@@ -210,7 +210,7 @@ export const Tab = ({
  };
 
  const classes = [
-  "relative flex items-center gap-2 font-medium transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-(--p)/30 focus-visible:ring-offset-2 focus-visible:ring-offset-(--bgs)",
+  "relative flex items-center gap-2 font-medium transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-(--p) focus-visible:ring-offset-2 focus-visible:ring-offset-(--bgs)",
   orientation === "vertical" ? "justify-start" : "justify-center",
   isFitted ? "w-full" : "",
   sizeClasses[size] || sizeClasses.md,
